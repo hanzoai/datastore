@@ -119,6 +119,8 @@ AsynchronousInsertQueue::InsertQuery::InsertQuery(
     const ASTPtr & query_,
     const std::optional<UUID> & user_id_,
     const std::vector<UUID> & current_roles_,
+    const std::vector<UUID> & external_roles_,
+    const String & org_,
     const String & current_user_,
     const String & initial_user_,
     const String & authenticated_user_,
@@ -128,6 +130,8 @@ AsynchronousInsertQueue::InsertQuery::InsertQuery(
     , query_str(query->formatWithSecretsOneLine())
     , user_id(user_id_)
     , current_roles(current_roles_)
+    , external_roles(external_roles_)
+    , org(org_)
     , current_user(current_user_)
     , initial_user(initial_user_)
     , authenticated_user(authenticated_user_)
@@ -148,9 +152,13 @@ AsynchronousInsertQueue::InsertQuery::InsertQuery(
         }
     }
 
+    siphash.update(external_roles.size());
+    for (const auto & external_role : external_roles)
+        siphash.update(external_role);
+
     /// Length-prefix each field: update(String) streams only bytes and the queue is keyed
     /// by hash alone, so otherwise "a"/"a"/"aaa" and "aa"/"aa"/"a" would collide.
-    for (const String & identity_field : {current_user, initial_user, authenticated_user})
+    for (const String & identity_field : {current_user, initial_user, authenticated_user, org})
     {
         siphash.update(identity_field.size());
         siphash.update(identity_field);
@@ -180,6 +188,8 @@ AsynchronousInsertQueue::InsertQuery::InsertQuery(const InsertQuery & other)
     query_str = other.query_str;
     user_id = other.user_id;
     current_roles = other.current_roles;
+    external_roles = other.external_roles;
+    org = other.org;
     current_user = other.current_user;
     initial_user = other.initial_user;
     authenticated_user = other.authenticated_user;
@@ -198,6 +208,8 @@ AsynchronousInsertQueue::InsertQuery::operator=(const InsertQuery & other)
         query_str = other.query_str;
         user_id = other.user_id;
         current_roles = other.current_roles;
+        external_roles = other.external_roles;
+        org = other.org;
         current_user = other.current_user;
         initial_user = other.initial_user;
         authenticated_user = other.authenticated_user;
@@ -553,6 +565,8 @@ AsynchronousInsertQueue::PushResult AsynchronousInsertQueue::pushDataChunk(ASTPt
         query,
         query_context->getUserID(),
         query_context->getCurrentRoles(),
+        query_context->getExternalRoles(),
+        query_context->getOrg(),
         client_info.current_user,
         client_info.initial_user,
         client_info.authenticated_user,
@@ -1000,8 +1014,14 @@ try
     /// Access rights must be checked for the user who executed the initial INSERT query.
     if (key.user_id)
     {
-        insert_context->setUser(*key.user_id);
-        insert_context->setCurrentRoles(key.current_roles);
+        insert_context->setUser(*key.user_id, key.external_roles);
+        insert_context->setOrg(key.org);
+        /// The current roles include the external ones, which are not grants of the user and are already set.
+        std::vector<UUID> granted_current_roles;
+        for (const auto & role : key.current_roles)
+            if (std::find(key.external_roles.begin(), key.external_roles.end(), role) == key.external_roles.end())
+                granted_current_roles.push_back(role);
+        insert_context->setCurrentRoles(granted_current_roles);
     }
 
     /// Context::setUser only restores the access-control identity, not the ClientInfo user

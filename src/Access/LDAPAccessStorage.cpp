@@ -7,6 +7,7 @@
 #include <Access/LDAPClient.h>
 #include <Common/Exception.h>
 #include <Common/logger_useful.h>
+#include <Common/typeid_cast.h>
 #include <base/scope_guard.h>
 #include <Poco/Util/AbstractConfiguration.h>
 #include <Poco/JSON/Object.h>
@@ -445,6 +446,14 @@ std::optional<AuthResult> LDAPAccessStorage::authenticateImpl(
     bool /* allow_no_password */,
     bool /* allow_plaintext_password */) const
 {
+    /// A bearer token names no user until a token directory has verified it; it is never an LDAP credential.
+    if (typeid_cast<const JWTCredentials *>(&credentials))
+    {
+        if (throw_if_user_not_exists)
+            throwNotFound(AccessEntityType::USER, credentials.getUserName(), getStorageName());
+        return {};
+    }
+
     std::lock_guard lock(mutex);
     auto id = memory_storage.find<User>(credentials.getUserName());
     UserPtr user = id ? memory_storage.read<User>(*id) : nullptr;

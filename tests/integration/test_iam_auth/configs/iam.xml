@@ -1,0 +1,30 @@
+<datastore>
+    <!-- The Hanzo rules (docker/server/datastore-iam.xml), with the test issuer served by iam_server.py. -->
+    <user_directories>
+        <iam>
+            <issuer>http://localhost:8000</issuer>
+            <audience>datastore</audience>
+            <roles>
+                <tenant/>
+            </roles>
+            <rules>
+                <rule>
+                    <application>hanzo-cloud</application>
+                    <role>sink</role>
+                </rule>
+                <rule>
+                    <application>hanzo-o11y</application>
+                    <role>writer</role>
+                </rule>
+                <rule>
+                    <person/>
+                    <role>reader</role>
+                </rule>
+                <rule>
+                    <superadmin/>
+                    <role>superadmin</role>
+                </rule>
+            </rules>
+        </iam>
+    </user_directories>
+</datastore>

@@ -2092,6 +2092,14 @@ void TCPHandler::receiveHello()
     session = makeSession();
     const auto & client_info = session->getClientInfo();
 
+    /// A client holding a JWT sends the marker as the user name and the token as the password
+    /// (Connection::sendHello). The token is the whole credential: the user it names comes from it.
+    if (user == EncodedUserInfo::JWT_AUTHENTICAION_MARKER)
+    {
+        session->authenticate(JWTCredentials{password}, getClientAddress(client_info), socket().peerAddress());
+        return;
+    }
+
 #if USE_SSL
     /// Authentication with SSL user certificate
     if (dynamic_cast<Poco::Net::SecureStreamSocketImpl*>(socket().impl()))

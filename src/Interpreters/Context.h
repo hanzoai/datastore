@@ -367,6 +367,9 @@ protected:
     std::optional<UUID> user_id;
     std::shared_ptr<std::vector<UUID>> current_roles;
     std::shared_ptr<std::vector<UUID>> external_roles;
+    /// Organization the authenticated credential acts in (the `owner` claim of an IAM token), empty for
+    /// every other kind of login. Set by Session, never from SQL; read by currentOrg().
+    String org;
     std::shared_ptr<const SettingsConstraintsAndProfileIDs> settings_constraints_and_current_profiles;
     mutable std::shared_ptr<const ContextAccess> access;
     mutable bool need_recalculate_access = true;
@@ -879,6 +882,13 @@ public:
     void setCurrentRolesDefault();
     std::vector<UUID> getCurrentRoles() const;
     std::vector<UUID> getEnabledRoles() const;
+    /// Roles granted for this session only, by the authenticating directory or by the initiator of an
+    /// interserver query; they are not grants of the user.
+    std::vector<UUID> getExternalRoles() const;
+
+    /// See ContextData::org.
+    void setOrg(const String & org_);
+    String getOrg() const;
     std::shared_ptr<const EnabledRolesInfo> getRolesInfo() const;
 
     void setCurrentProfile(const String & profile_name, bool check_constraints = true);

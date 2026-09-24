@@ -37,10 +37,10 @@ TEST(AsyncInsertKey, SettingsChanges)
 
     auto kind = AsynchronousInsertQueueDataKind::Parsed;
 
-    AsynchronousInsertQueue::InsertQuery key1(query, {}, {}, {}, {}, {}, settings1, kind);
-    AsynchronousInsertQueue::InsertQuery key2(query, {}, {}, {}, {}, {}, settings2, kind);
-    AsynchronousInsertQueue::InsertQuery key3(query, {}, {}, {}, {}, {}, settings3, kind);
-    AsynchronousInsertQueue::InsertQuery key4(query, {}, {}, {}, {}, {}, settings4, kind);
+    AsynchronousInsertQueue::InsertQuery key1(query, {}, {}, {}, {}, {}, {}, {}, settings1, kind);
+    AsynchronousInsertQueue::InsertQuery key2(query, {}, {}, {}, {}, {}, {}, {}, settings2, kind);
+    AsynchronousInsertQueue::InsertQuery key3(query, {}, {}, {}, {}, {}, {}, {}, settings3, kind);
+    AsynchronousInsertQueue::InsertQuery key4(query, {}, {}, {}, {}, {}, {}, {}, settings4, kind);
 
     EXPECT_EQ(key1, key2);
     EXPECT_NE(key1, key3);
@@ -62,7 +62,7 @@ TEST(AsyncInsertKey, IdentityHashIsNotAmbiguous)
     auto make_key = [&](const String & current_user, const String & initial_user, const String & authenticated_user)
     {
         return AsynchronousInsertQueue::InsertQuery(
-            query, {}, {}, current_user, initial_user, authenticated_user, settings, kind);
+            query, {}, {}, {}, {}, current_user, initial_user, authenticated_user, settings, kind);
     };
 
     /// The three identity fields are variable-length strings folded into the queue key hash,
@@ -92,4 +92,34 @@ TEST(AsyncInsertKey, IdentityHashIsNotAmbiguous)
     auto key_h = make_key("bob", "bob", "bob");
     EXPECT_NE(key_g.hash, key_h.hash);
     EXPECT_NE(key_g, key_h);
+}
+
+TEST(AsyncInsertKey, SessionAuthorizationSeparatesBatches)
+{
+    String query_str = "INSERT INTO test (a, b, c) VALUES (1, 2, 3)";
+    ParserInsertQuery parser(query_str.data() + query_str.size(), false);
+    ASTPtr query = parseQuery(parser, query_str, DBMS_DEFAULT_MAX_QUERY_SIZE, DBMS_DEFAULT_MAX_PARSER_DEPTH, DBMS_DEFAULT_MAX_PARSER_BACKTRACKS);
+
+    Settings settings;
+    settings.set("async_insert", 1);
+
+    auto kind = AsynchronousInsertQueueDataKind::Parsed;
+    const UUID user = UUIDHelpers::generateV4();
+    const UUID sink = UUIDHelpers::generateV4();
+    const UUID reader = UUIDHelpers::generateV4();
+
+    auto make_key = [&](const std::vector<UUID> & external_roles, const String & org)
+    {
+        return AsynchronousInsertQueue::InsertQuery(
+            query, user, external_roles, external_roles, org, "svc", "svc", "svc", settings, kind);
+    };
+
+    /// One user holding two tokens (other roles, or another organization) must flush as two batches:
+    /// a flush restores exactly one session authorization.
+    EXPECT_NE(make_key({sink}, "acme").hash, make_key({reader}, "acme").hash);
+    EXPECT_NE(make_key({sink}, "acme"), make_key({reader}, "acme"));
+    EXPECT_NE(make_key({sink}, "acme").hash, make_key({sink}, "zoo").hash);
+    EXPECT_NE(make_key({sink}, "acme"), make_key({sink}, "zoo"));
+    EXPECT_EQ(make_key({sink}, "acme").hash, make_key({sink}, "acme").hash);
+    EXPECT_EQ(make_key({sink}, "acme"), make_key({sink}, "acme"));
 }

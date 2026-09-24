@@ -5,6 +5,7 @@
 #include <Access/UsersConfigAccessStorage.h>
 #include <Access/DiskAccessStorage.h>
 #include <Access/LDAPAccessStorage.h>
+#include <Access/IAMAccessStorage.h>
 #include <Access/ContextAccess.h>
 #include <Access/EnabledSettings.h>
 #include <Access/EnabledRolesInfo.h>
@@ -25,6 +26,9 @@
 #include <IO/Operators.h>
 #include <Common/Exception.h>
 #include <Common/re2.h>
+#include <Common/typeid_cast.h>
+
+#include "config.h"
 
 #include <Poco/AccessExpireCache.h>
 #include <boost/algorithm/string/join.hpp>
@@ -43,6 +47,7 @@ namespace ErrorCodes
     extern const int REQUIRED_PASSWORD;
     extern const int CANNOT_COMPILE_REGEXP;
     extern const int BAD_ARGUMENTS;
+    extern const int SUPPORT_IS_DISABLED;
 }
 
 namespace
@@ -482,6 +487,16 @@ void AccessControl::addStoragesFromUserDirectoriesConfig(
         {
             addLDAPStorage(name, config, prefix);
         }
+        else if (type == IAMAccessStorage::STORAGE_TYPE)
+        {
+#if USE_JWT_CPP && USE_SSL
+            auto new_storage = std::make_shared<IAMAccessStorage>(name, *this, config, prefix);
+            addStorage(new_storage);
+            LOG_DEBUG(getLogger(), "Added {} access storage '{}': {}", String(new_storage->getStorageType()), new_storage->getStorageName(), new_storage->getStorageParamsJSON());
+#else
+            throw Exception(ErrorCodes::SUPPORT_IS_DISABLED, "The IAM user directory at {} needs a build with jwt-cpp and SSL", prefix);
+#endif
+        }
         else if (type == ReplicatedAccessStorage::STORAGE_TYPE)
         {
             String zookeeper_path = config.getString(prefix + ".zookeeper_path");
@@ -626,11 +641,15 @@ AuthResult AccessControl::authenticate(const Credentials & credentials, const Po
         int error_code = ErrorCodes::AUTHENTICATION_FAILED;
 
         WriteBufferFromOwnString message;
-        message << credentials.getUserName() << ": Authentication failed: password is incorrect, or there is no user with such name";
+        const bool is_token = typeid_cast<const JWTCredentials *>(&credentials) != nullptr;
+        if (is_token)
+            message << "Authentication failed: the token is not a valid access token for this server";
+        else
+            message << credentials.getUserName() << ": Authentication failed: password is incorrect, or there is no user with such name";
 
         /// Better exception message for usability.
         /// It is typical when users install Datastore, type some password and instantly forget it.
-        if (credentials.getUserName().empty() || credentials.getUserName() == "default")
+        if (!is_token && (credentials.getUserName().empty() || credentials.getUserName() == "default"))
         {
             if (credentials.allowInteractiveBasicAuthenticationInTheBrowser())
                 error_code = ErrorCodes::REQUIRED_PASSWORD;
@@ -655,6 +674,9 @@ See also /etc/datastore-server/users.xml on the server where Datastore is instal
         /// We use the same message for all authentication failures because we don't want to give away any unnecessary information for security reasons.
         /// Only the log ((*), above) will show the exact reason. Note that (*) logs at information level instead of the default error level as
         /// authentication failures are not an unusual event.
+        if (is_token)
+            throw Exception(PreformattedMessage{message.str(),
+                "Authentication failed: the token is not a valid access token for this server", {}}, error_code);
         throw Exception(PreformattedMessage{message.str(),
             "{}: Authentication failed: password is incorrect, or there is no user with such name",
             std::vector<std::string>{credentials.getUserName()}}, error_code);

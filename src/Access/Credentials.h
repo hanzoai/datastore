@@ -85,6 +85,29 @@ private:
     bool allow_interactive_basic_authentication_in_the_browser = false;
 };
 
+/// A bearer token (a Hanzo IAM access token, a JWT) presented as the whole credential.
+/// The user name is empty: it is not known until a user directory has verified the token
+/// (IAMAccessStorage), and it is then taken from the token, never from the client.
+class JWTCredentials : public Credentials
+{
+public:
+    explicit JWTCredentials(const String & token_)
+        : token(token_)
+    {
+        is_ready = true;
+    }
+
+    const String & getToken() const
+    {
+        if (!isReady())
+            throwNotReady();
+        return token;
+    }
+
+private:
+    String token;
+};
+
 class CredentialsWithScramble : public Credentials
 {
 public:

@@ -125,6 +125,8 @@ private:
     mutable UserPtr user;
     std::optional<UUID> user_id;
     std::vector<UUID> external_roles;
+    /// Organization the credential acts in (AuthResult::org), bound to every context of this session.
+    String org;
     AuthenticationData user_authenticated_with;
 
     /// TLS client certificate presented on this connection, if any.

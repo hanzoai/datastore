@@ -69,6 +69,11 @@ public:
         std::optional<UUID> user_id;
         std::vector<UUID> current_user_roles;
 
+        /// The organization the query ran in (Context::getOrg, currentOrg()). Row policies can filter by it,
+        /// so an entry is readable only in the organization that wrote it, shared entries included: one user
+        /// may hold tokens for two organizations, and sharing between users must not share between tenants.
+        String org;
+
         /// If the associated entry can be read by other users. In general, sharing is a bad idea: First, it is unlikely that different
         /// users pose the same queries. Second, sharing potentially breaches security. E.g. User A should not be able to bypass row
         /// policies on some table by running the same queries as user B for whom no row policies exist.
@@ -106,7 +111,7 @@ public:
             const Settings & settings,
             SharedHeader header_,
             const String & query_id_,
-            std::optional<UUID> user_id_, const std::vector<UUID> & current_user_roles_,
+            std::optional<UUID> user_id_, const std::vector<UUID> & current_user_roles_, const String & org_,
             bool is_shared_,
             std::chrono::time_point<std::chrono::system_clock> created_at_,
             std::chrono::time_point<std::chrono::system_clock> expires_at_,
@@ -118,7 +123,7 @@ public:
             const String & current_database,
             const Settings & settings,
             const String & query_id_,
-            std::optional<UUID> user_id_, const std::vector<UUID> & current_user_roles_,
+            std::optional<UUID> user_id_, const std::vector<UUID> & current_user_roles_, const String & org_,
             bool is_subquery_);
 
         bool operator==(const Key & other) const;

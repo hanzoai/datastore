@@ -87,6 +87,11 @@ public:
         String query_str;
         std::optional<UUID> user_id;
         std::vector<UUID> current_roles;
+        /// Session-bound authorization of the originating INSERT (Context::getExternalRoles / getOrg), e.g.
+        /// what an IAM token grants. Restored on the flush context and part of the batching key, so inserts
+        /// of one user under two tokens are never coalesced and the flush holds exactly the token's roles.
+        std::vector<UUID> external_roles;
+        String org;
         /// Client identity of the originating INSERT query (ClientInfo user names).
         /// Restored on the flush context so currentUser()/user()/authenticatedUser() and
         /// the materialized views triggered by the flush observe the inserting user instead
@@ -104,6 +109,8 @@ public:
             const ASTPtr & query_,
             const std::optional<UUID> & user_id_,
             const std::vector<UUID> & current_roles_,
+            const std::vector<UUID> & external_roles_,
+            const String & org_,
             const String & current_user_,
             const String & initial_user_,
             const String & authenticated_user_,
@@ -116,7 +123,7 @@ public:
         StorageID getStorageID() const;
 
     private:
-        auto toTupleCmp() const { return std::tie(data_kind, query_str, user_id, current_roles, current_user, initial_user, authenticated_user, setting_changes); }
+        auto toTupleCmp() const { return std::tie(data_kind, query_str, user_id, current_roles, external_roles, org, current_user, initial_user, authenticated_user, setting_changes); }
 
         std::vector<SettingChange> setting_changes;
     };

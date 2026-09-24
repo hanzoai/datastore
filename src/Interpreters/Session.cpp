@@ -387,12 +387,17 @@ void Session::authenticate(const Credentials & credentials_, const Poco::Net::So
         user_id = auth_result.user_id;
         user_authenticated_with = auth_result.authentication_data;
         settings_from_auth_server = auth_result.settings;
+        /// The directory's per-session authorization (e.g. what an IAM token grants) travels with the
+        /// session and its contexts, never with the user: two tokens of one subject stay apart.
+        external_roles = auth_result.roles;
+        org = auth_result.org;
         LOG_DEBUG(log, "{} Authenticated with global context as user {}",
                 toString(auth_id), toString(*user_id));
 
         if (!external_roles_.empty() && global_context->getSettingsRef()[Setting::push_external_roles_in_interserver_queries])
         {
-            external_roles = global_context->getAccessControl().find<Role>(external_roles_);
+            const auto pushed_roles = global_context->getAccessControl().find<Role>(external_roles_);
+            external_roles.insert(external_roles.end(), pushed_roles.begin(), pushed_roles.end());
 
             LOG_DEBUG(log, "User {} has external_roles applied: [{}] ({})",
                       toString(*user_id), fmt::join(external_roles_, ", "), external_roles_.size());
@@ -584,6 +589,7 @@ ContextMutablePtr Session::makeSessionContext()
 
     /// Set user information for the new context: current profiles, roles, access rights.
     new_session_context->setUser(*user_id, external_roles);
+    new_session_context->setOrg(org);
 
     /// Session context is ready.
     session_context = new_session_context;
@@ -639,10 +645,20 @@ ContextMutablePtr Session::makeSessionContext(const String & session_name_, std:
     if (!access->tryGetUser())
     {
         new_session_context->setUser(*user_id, external_roles);
+        new_session_context->setOrg(org);
         max_sessions_for_user = new_session_context->getSettingsRef()[Setting::max_sessions_for_user];
     }
     else
     {
+        /// A named session belongs to the authorization that opened it, not only to the user: a later
+        /// credential of the same user carrying other roles or another organization gets its own session.
+        if (new_session_context->getExternalRoles() != external_roles || new_session_context->getOrg() != org)
+        {
+            new_named_session->release();
+            throw Exception(ErrorCodes::ACCESS_DENIED,
+                "Session {} was opened with other roles or another organization than this login carries", session_name_);
+        }
+
         // Always get setting from profile
         // profile can be changed by ALTER PROFILE during single session
         auto settings = access->getDefaultSettings();
@@ -746,7 +762,10 @@ ContextMutablePtr Session::makeQueryContextImpl(const ClientInfo * client_info_t
 
     /// Set user information for the new context: current profiles, roles, access rights.
     if (user_id && !query_context->getAccess()->tryGetUser())
+    {
         query_context->setUser(*user_id, effective_external_roles);
+        query_context->setOrg(org);
+    }
 
     if (apply_initiator_roles && user_id)
         query_context->setCurrentRoles(std::vector<UUID>{}, /* check_grants= */ false);

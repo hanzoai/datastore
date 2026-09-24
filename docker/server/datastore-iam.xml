@@ -1,0 +1,56 @@
+<clickhouse>
+    <!--
+      Hanzo IAM user directory. Every caller authenticates with a Hanzo IAM access token
+      (native protocol: the client's JWT login; HTTP: Authorization: Bearer). There are no
+      stored users and no database passwords for them: the directory verifies the token
+      against the issuer's published keys, names an ephemeral user after its `sub`, and
+      decides the roles the session holds from the token's claims. The token's `owner`
+      is the session's organization, read in SQL as currentOrg().
+
+      Nothing here is secret: the keys are fetched from the issuer's public JWKS.
+
+      The roles and their row policies are SQL objects created by the o11y schema
+      migrations (deploy/datastore/migrations in hanzoai/o11y). A role named here that
+      does not exist yet is not granted, and the server logs a warning.
+
+      Documentation: docs/en/operations/external-authenticators/iam.md.
+
+      Ships only in images whose binary knows the `iam` directory type: an older
+      binary refuses to start on an unknown user directory.
+    -->
+    <user_directories>
+        <iam>
+            <issuer>https://hanzo.id</issuer>
+            <audience>datastore</audience>
+
+            <!-- Every identity. Carries the org confinement: USING org = currentOrg(). -->
+            <roles>
+                <tenant/>
+            </roles>
+
+            <rules>
+                <!-- Programs: client_credentials tokens, matched by the IAM application (azp). -->
+                <rule>
+                    <application>hanzo-cloud</application>
+                    <role>sink</role>
+                </rule>
+                <rule>
+                    <application>hanzo-o11y</application>
+                    <role>writer</role>
+                </rule>
+
+                <!-- People: every token that is not a program's. -->
+                <rule>
+                    <person/>
+                    <role>reader</role>
+                </rule>
+
+                <!-- SuperAdmin: owner == "admin", and nothing else. -->
+                <rule>
+                    <superadmin/>
+                    <role>superadmin</role>
+                </rule>
+            </rules>
+        </iam>
+    </user_directories>
+</clickhouse>

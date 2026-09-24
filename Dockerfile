@@ -95,12 +95,16 @@ WORKDIR /src
 RUN git config --global --add safe.directory /src \
     && ./contrib/update-submodules.sh --max-procs 16
 
-# ENABLE_TESTS=0 is the one deviation from upstream defaults. unit_tests_dbms is
-# a large fraction of the tree, and this image is gated by CI and by the smoke
-# below — not by an in-tree unit suite nobody runs from a container. Everything
-# else stays default ON so the image we ship has the same capability surface the
-# .deb would have: dropping ENABLE_DATASTORE_ALL would silently remove keeper,
-# which a deployment can depend on and which no error message would explain.
+# ENABLE_TESTS=1 only defines the gtest targets; ninja builds the two named below.
+# unit_tests_dbms (the whole suite) is a large fraction of the tree and is never
+# built here. unit_tests_iam is: it is the IAM gtests alone, a few translation
+# units linked against libraries the server build has already produced, and it
+# runs as a gate before the image exists. The IAM user directory decides who can
+# read which organization's rows, so an image whose token verification is broken
+# must not be pushed. Everything else stays default ON so the image we ship has
+# the same capability surface the .deb would have: dropping ENABLE_DATASTORE_ALL
+# would silently remove keeper, which a deployment can depend on and which no
+# error message would explain.
 #
 # COMPILER_CACHE=disabled, because a missing ccache is a hard FATAL_ERROR here,
 # not a warning: FAIL_ON_UNSUPPORTED_OPTIONS_COMBINATION defaults ON, which makes
@@ -148,11 +152,12 @@ RUN cmake -S /src -B /build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_C_COMPILER=clang-${LLVM_VERSION} \
         -DCMAKE_CXX_COMPILER=clang++-${LLVM_VERSION} \
-        -DENABLE_TESTS=0 \
+        -DENABLE_TESTS=1 \
         -DCOMPILER_CACHE=disabled \
         -DPARALLEL_COMPILE_JOBS=6 \
         -DPARALLEL_LINK_JOBS=1 \
-    && ninja -C /build datastore \
+    && ninja -C /build datastore unit_tests_iam \
+    && (cd /tmp && /build/src/unit_tests_iam) \
     && llvm-strip-${LLVM_VERSION} /build/programs/datastore
 
 FROM ubuntu:${UBUNTU_VERSION} AS runtime
@@ -189,6 +194,10 @@ COPY --from=builder /src/docker/server/docker_related_config.xml /etc/datastore-
 # no TTL and filled the data disk, taking down api.hanzo.ai. It ships in the
 # image so a fresh instance is bounded before anyone remembers to configure it.
 COPY --from=builder /src/docker/server/datastore-log-retention.xml /etc/datastore-server/config.d/
+# Hanzo IAM user directory: callers authenticate with an IAM access token, no
+# stored passwords. Baked with the binary that understands it, because an older
+# binary refuses to start on an unknown user directory type.
+COPY --from=builder /src/docker/server/datastore-iam.xml /etc/datastore-server/config.d/
 COPY --from=builder /src/docker/server/entrypoint.sh /entrypoint.sh
 
 # ugo+Xrw, not chown: OpenShift and friends start the container as an arbitrary
@@ -200,8 +209,14 @@ RUN mkdir -p /var/lib/datastore /var/log/datastore-server /etc/datastore-server/
 # Smoke the binary at build time. A server that cannot answer a trivial query is
 # a broken image, and finding that out here costs one layer instead of one
 # rollout. It also pins the version into the build log.
+#
+# The last two lines: a session that did not log in with an IAM token has no
+# organization (currentOrg() is NULL, so `org = currentOrg()` policies show it
+# nothing), and the baked config.d merges into a config that names the issuer.
 RUN datastore-local -q 'SELECT version()' \
-    && datastore-local -q 'SELECT count() > 0 FROM system.build_options'
+    && datastore-local -q 'SELECT count() > 0 FROM system.build_options' \
+    && datastore-local -q 'SELECT throwIf(currentOrg() IS NOT NULL)' \
+    && test "$(datastore-extract-from-config --config-file /etc/datastore-server/config.xml --key user_directories.iam.issuer)" = https://hanzo.id
 
 # 8123 HTTP, 9000 native wire protocol, 9009 interserver replication.
 EXPOSE 8123 9000 9009

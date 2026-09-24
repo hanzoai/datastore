@@ -135,6 +135,18 @@ bool authenticateUserByHTTP(
     /// authentication methods, regardless of the query parameters (see below).
     bool has_http_credentials = has_authorization_header && !has_credentials_in_query_params;
 
+    /// A bearer token is never attached by a browser on its own, so the precedence above (made for
+    /// remembered Basic credentials) does not apply to it: a token next to a user name is refused, not ignored.
+    if (has_authorization_header && has_credentials_in_query_params)
+    {
+        std::string scheme;
+        std::string auth_info;
+        request.getCredentials(scheme, auth_info);
+        if (Poco::icompare(scheme, "Bearer") == 0)
+            throwMultipleAuthenticationMethods("Authorization HTTP header", "authentication via parameters");
+    }
+
+    std::string bearer_token;
     std::string spnego_challenge;
 #if USE_SSL
     X509Certificate::Subjects certificate_subjects;
@@ -214,6 +226,14 @@ bool authenticateUserByHTTP(
             password = credentials.getPassword();
             checkUserNameNotEmptyAndServerHasEnoughMemory(user, "Authorization HTTP header", global_context);
         }
+        else if (Poco::icompare(scheme, "Bearer") == 0)
+        {
+            /// `Authorization: Bearer <token>`: a Hanzo IAM access token, verified by the IAM user directory.
+            bearer_token = auth_info;
+            if (bearer_token.empty())
+                throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "Invalid authentication: the Bearer token is empty");
+            CurrentMemoryTracker::check();
+        }
         else if (Poco::icompare(scheme, "Negotiate") == 0)
         {
             spnego_challenge = auth_info;
@@ -244,6 +264,11 @@ bool authenticateUserByHTTP(
     if (has_config_credentials)
     {
         current_credentials = std::make_unique<AlwaysAllowCredentials>(*config_credentials);
+    }
+    else if (!bearer_token.empty())
+    {
+        /// Fresh on every request: a token authenticates one request, never the connection.
+        current_credentials = std::make_unique<JWTCredentials>(bearer_token);
     }
 #if USE_SSL
     else if (!certificate_subjects.empty())

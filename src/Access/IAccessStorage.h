@@ -37,6 +37,12 @@ struct AuthResult
     /// Username determined by the access storage during authentication,
     /// should be treated as the authenticated user name
     String user_name;
+    /// Roles the directory grants for this session only (applied as external roles), decided from
+    /// what the credential says rather than stored on the user; e.g. from the claims of an IAM token.
+    std::vector<UUID> roles = {};
+    /// Organization the credential acts in (the `owner` claim of an IAM token); empty when none.
+    /// Bound to the session and read by currentOrg().
+    String org = {};
 };
 
 /// Contains entities, i.e. instances of classes derived from IAccessEntity.

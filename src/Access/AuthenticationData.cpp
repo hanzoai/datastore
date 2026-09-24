@@ -411,7 +411,9 @@ boost::intrusive_ptr<ASTAuthenticationData> AuthenticationData::toAST() const
         }
         case AuthenticationType::JWT:
         {
-            throw Exception(ErrorCodes::SUPPORT_IS_DISABLED, "JWT is available only in Datastore Cloud");
+            /// A token-authenticated user (see IAMAccessStorage) has nothing to show: the token is the
+            /// whole credential, it is verified against the issuer's keys, and it is never stored.
+            break;
         }
         case AuthenticationType::KERBEROS:
         {

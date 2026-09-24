@@ -1303,6 +1303,8 @@ ContextData::ContextData(const ContextData &o) :
     input_blocks_reader(o.input_blocks_reader),
     user_id(o.user_id),
     current_roles(o.current_roles),
+    external_roles(o.external_roles),
+    org(o.org),
     settings_constraints_and_current_profiles(o.settings_constraints_and_current_profiles),
     access(o.access),
     need_recalculate_access(o.need_recalculate_access),
@@ -2164,15 +2166,33 @@ void Context::setCurrentRolesWithLock(const std::vector<UUID> & new_current_role
     need_recalculate_access = true;
 }
 
+std::vector<UUID> Context::getExternalRoles() const
+{
+    SharedLockGuard lock(mutex);
+    return external_roles ? *external_roles : std::vector<UUID>{};
+}
+
+void Context::setOrg(const String & org_)
+{
+    std::lock_guard lock(mutex);
+    org = org_;
+}
+
+String Context::getOrg() const
+{
+    SharedLockGuard lock(mutex);
+    return org;
+}
+
 void Context::setExternalRolesWithLock(const std::vector<UUID> & new_external_roles, const std::lock_guard<ContextSharedMutex> &)
 {
     // External roles are roles received from other node, current roles is a collection of roles that were assigned locally
     if (!new_external_roles.empty())
     {
-        if (external_roles)
-            external_roles->insert(external_roles->end(), new_external_roles.begin(), new_external_roles.end());
-        else
-            external_roles = std::make_shared<std::vector<UUID>>(new_external_roles);
+        /// A new vector, never an append in place: copies of this context share the old one.
+        auto roles = external_roles ? std::make_shared<std::vector<UUID>>(*external_roles) : std::make_shared<std::vector<UUID>>();
+        roles->insert(roles->end(), new_external_roles.begin(), new_external_roles.end());
+        external_roles = std::move(roles);
         need_recalculate_access = true;
     }
 }
