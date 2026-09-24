@@ -1,5 +1,6 @@
-"""The Hanzo IAM user directory end to end: tokens from a stand-in issuer, the Hanzo rules,
-and the o11y roles and event.* row policies (hanzoai/o11y deploy/datastore/migrations/0005_iam_roles.sql).
+"""The Hanzo IAM user directory end to end: tokens from a stand-in issuer, the Hanzo rules and
+bootstrap roles, and the event-plane schema (hanzoai/o11y deploy/datastore/migrations/0005_iam_roles.sql)
+applied by the schema's owning application under its own token, with no password anywhere.
 """
 
 import os
@@ -13,11 +14,16 @@ from helpers.cluster import ClickHouseCluster
 from helpers.test_tools import wait_condition
 
 cluster = ClickHouseCluster(__file__)
-instance = cluster.add_instance("node", main_configs=["configs/iam.xml"])
+instance = cluster.add_instance(
+    "node",
+    main_configs=["configs/iam.xml"],
+    # The image's own bootstrap roles, not a copy of them.
+    user_configs=["../../../docker/server/datastore-iam-roles.xml"],
+)
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 
-# The statements of 0005_iam_roles.sql, over a two-column event.fact.
-SCHEMA = [
+# The event plane, then the statements of 0005_iam_roles.sql, each run as the o11y application.
+MIGRATION = [
     "CREATE DATABASE IF NOT EXISTS event",
     "CREATE TABLE IF NOT EXISTS event.fact (org LowCardinality(String), id String) ENGINE = MergeTree ORDER BY (org, id)",
     "CREATE TABLE IF NOT EXISTS event.sample (org LowCardinality(String), value Float64) ENGINE = MergeTree ORDER BY org",
@@ -25,19 +31,35 @@ SCHEMA = [
     "CREATE ROLE IF NOT EXISTS reader",
     "CREATE ROLE IF NOT EXISTS writer",
     "CREATE ROLE IF NOT EXISTS sink",
-    "CREATE ROLE IF NOT EXISTS superadmin",
     "GRANT SELECT ON event.* TO reader",
     "GRANT INSERT ON event.* TO writer",
     "GRANT INSERT ON event.fact TO sink",
-    "GRANT ALL ON *.* TO superadmin WITH GRANT OPTION",
     "CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant",
     "CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin",
+    "CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema",
+    """SELECT throwIf(
+        (SELECT count() FROM system.roles
+          WHERE name IN ('tenant', 'reader', 'writer', 'sink', 'schema', 'superadmin')) != 6
+     OR (SELECT count() FROM system.row_policies
+          WHERE database = 'event' AND table = ''
+            AND ((short_name = 'tenant' AND select_filter = 'org = currentOrg()' AND apply_to_list = ['tenant'])
+              OR (short_name = 'superadmin' AND select_filter = '1' AND apply_to_list = ['superadmin'])
+              OR (short_name = 'schema' AND select_filter = '1' AND apply_to_list = ['schema']))) != 3,
+        'The IAM roles or the event.* row policies are not as this file declares them.') AS ok""",
 ]
 
 
 def token(**claims: str) -> str:
     query = urllib.parse.urlencode(claims)
     return instance.exec_in_container(["curl", "-sf", f"http://localhost:8000/token?{query}"])
+
+
+def person(sub: str, orgs: str, **claims: str) -> str:
+    return token(sub=sub, orgs=orgs, **claims)
+
+
+def program(application: str, **claims: str) -> str:
+    return token(sub=f"admin/{application}", owner="hanzo", azp=application, type="application", **claims)
 
 
 def http(sql: str, bearer: str, extra: str = "") -> typing.Tuple[str, str]:
@@ -53,6 +75,18 @@ def http(sql: str, bearer: str, extra: str = "") -> typing.Tuple[str, str]:
     out = instance.exec_in_container(["bash", "-c", command])
     body, _, code = out.rpartition("\n")
     return code, body
+
+
+def ok(sql: str, bearer: str) -> str:
+    code, body = http(sql, bearer)
+    assert code == "200", f"{sql}: {body}"
+    return body
+
+
+def denied(sql: str, bearer: str) -> str:
+    code, body = http(sql, bearer)
+    assert code != "200", f"{sql} was allowed: {body}"
+    return body
 
 
 def native(sql: str, jwt: str) -> str:
@@ -78,77 +112,80 @@ def started_cluster() -> typing.Generator[ClickHouseCluster, None, None]:
             max_attempts=40,
             delay=0.5,
         )
-        for statement in SCHEMA:
-            instance.query(statement)
-        instance.query("INSERT INTO event.fact VALUES ('acme', 'a1'), ('acme', 'a2'), ('zoo', 'z1'), ('', 'none')")
+        # The schema's owner applies its own migration as its own identity.
+        schema = program("hanzo-o11y")
+        for statement in MIGRATION:
+            ok(statement, schema)
+        ok("INSERT INTO event.fact VALUES ('acme', 'a1'), ('acme', 'a2'), ('zoo', 'z1'), ('', 'none')", schema)
         yield cluster
     finally:
         cluster.shutdown()
 
 
-def test_person_sees_only_their_org(started_cluster):
-    code, body = http("SELECT org, count() FROM event.fact GROUP BY org ORDER BY org FORMAT TSV", token(sub="acme/alice", owner="acme"))
-    assert code == "200", body
-    assert body == "acme\t2\n"
-
-    code, body = http("SELECT org, count() FROM event.fact GROUP BY org ORDER BY org FORMAT TSV", token(sub="zoo/bob", owner="zoo"))
-    assert code == "200", body
-    assert body == "zoo\t1\n"
+def test_person_sees_only_their_home_org(started_cluster):
+    by_org = "SELECT org, count() FROM event.fact GROUP BY org ORDER BY org FORMAT TSV"
+    assert ok(by_org, person("acme/alice", "acme")) == "acme\t2\n"
+    assert ok(by_org, person("zoo/bob", "zoo,acme")) == "zoo\t1\n"
 
 
-def test_token_without_org_sees_nothing(started_cluster):
-    code, body = http("SELECT count() FROM event.fact", token(sub="acme/carol"))
-    assert code == "200", body
-    assert body == "0\n"
+def test_owner_decides_nothing(started_cluster):
+    # Signing in through an application the admin org owns, under the admin org's key: the tenant is
+    # still the home org, and it is no SuperAdmin.
+    bearer = person("acme/alice", "acme", owner="admin", kid="cert-admin")
+    assert ok("SELECT count() FROM event.fact", bearer) == "2\n"
+    assert ok("SELECT currentOrg(), has(currentRoles(), 'superadmin') FORMAT TSV", bearer) == "acme\t0\n"
 
 
-def test_superadmin_sees_every_org(started_cluster):
-    code, body = http("SELECT count() FROM event.fact", token(sub="admin/z", owner="admin"))
-    assert code == "200", body
-    assert body == "4\n"
+def test_token_without_memberships_reads_nothing(started_cluster):
+    # No membership set: no org, and not a person, so not even a reader.
+    bearer = token(sub="acme/carol", owner="acme")
+    assert ok("SELECT currentOrg() IS NULL, arraySort(currentRoles()) FORMAT TSV", bearer) == "1\t['tenant']\n"
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.fact", bearer)
+
+
+def test_superadmin_is_home_admin_under_the_admin_key(started_cluster):
+    assert ok("SELECT count() FROM event.fact", person("admin/z", "admin", kid="cert-admin")) == "4\n"
+    # The same claims under another org's key are an ordinary admin-org person: no rows but admin's.
+    assert ok("SELECT count() FROM event.fact", person("admin/z", "admin", kid="cert-hanzo")) == "0\n"
+    # An admin membership next to a brand home org is not SuperAdmin either.
+    assert ok("SELECT count() FROM event.fact", person("hanzo/z", "hanzo,admin", kid="cert-admin")) == "0\n"
 
 
 def test_identity_is_the_token(started_cluster):
-    code, body = http("SELECT currentUser(), currentOrg(), arraySort(currentRoles()) FORMAT TSV", token(sub="acme/alice", owner="acme"))
-    assert code == "200", body
+    body = ok("SELECT currentUser(), currentOrg(), arraySort(currentRoles()) FORMAT TSV", person("acme/alice", "acme"))
     assert body == "acme/alice\tacme\t['reader','tenant']\n"
-
-    code, body = http("SELECT currentOrg() IS NULL", token(sub="acme/carol"))
-    assert body == "1\n"
-
     # The ephemeral user can be shown; it has no stored credential to show.
-    code, body = http("SHOW CREATE USER `acme/alice`", token(sub="admin/z", owner="admin"))
-    assert code == "200", body
-    assert "IDENTIFIED WITH jwt" in body
+    assert "IDENTIFIED WITH jwt" in ok("SHOW CREATE USER `acme/alice`", person("admin/z", "admin", kid="cert-admin"))
 
 
 def test_sink_writes_event_fact_only(started_cluster):
-    sink = token(sub="admin/hanzo-cloud", owner="hanzo", azp="hanzo-cloud", type="application")
-
-    code, body = http("INSERT INTO event.fact VALUES ('hanzo', 'h1')", sink)
-    assert code == "200", body
-
-    code, body = http("SELECT count() FROM event.fact", sink)
-    assert code != "200" and "ACCESS_DENIED" in body, body
-
-    code, body = http("INSERT INTO event.sample VALUES ('hanzo', 1)", sink)
-    assert code != "200" and "ACCESS_DENIED" in body, body
-
+    sink = program("hanzo-cloud")
+    ok("INSERT INTO event.fact VALUES ('hanzo', 'h1')", sink)
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.fact", sink)
+    assert "ACCESS_DENIED" in denied("INSERT INTO event.sample VALUES ('hanzo', 1)", sink)
     # A person signed in through the sink's application is a reader, not the sink.
-    human = token(sub="hanzo/dan", owner="hanzo", azp="hanzo-cloud")
-    code, body = http("INSERT INTO event.fact VALUES ('hanzo', 'h2')", human)
-    assert code != "200" and "ACCESS_DENIED" in body, body
+    assert "ACCESS_DENIED" in denied("INSERT INTO event.fact VALUES ('hanzo', 'h2')", person("hanzo/dan", "hanzo", azp="hanzo-cloud"))
+    ok("DELETE FROM event.fact WHERE id = 'h1'", program("hanzo-o11y"))
 
-    instance.query("DELETE FROM event.fact WHERE id = 'h1'")
+
+def test_schema_role_is_scoped_to_its_database(started_cluster):
+    schema = program("hanzo-o11y")
+    # Its own plane, every row: a migration that backfills must see them all.
+    assert ok("SELECT count() FROM event.fact", schema) == "4\n"
+    # Nothing outside it, and no role it does not own.
+    assert "ACCESS_DENIED" in denied("CREATE TABLE default.escape (x UInt8) ENGINE = Memory", schema)
+    assert "ACCESS_DENIED" in denied("CREATE ROLE intruder", schema)
+    assert "ACCESS_DENIED" in denied("GRANT superadmin TO reader", schema)
+    assert "ACCESS_DENIED" in denied("GRANT SELECT ON system.* TO reader", schema)
 
 
 def test_rejected_tokens(started_cluster):
     for bad in [
-        token(sub="acme/alice", owner="acme", aud="console"),
-        token(sub="acme/alice", owner="acme", exp_in="-3600"),
-        token(sub="acme/alice", owner="acme", kid="cert-unknown"),
-        token(sub="acme/alice", owner="acme", iss="http://evil.test"),
-        token(sub="acme/alice", owner="acme")[:-4] + "AAAA",
+        person("acme/alice", "acme", aud="console"),
+        person("acme/alice", "acme", exp_in="-3600"),
+        person("acme/alice", "acme", kid="cert-unknown"),
+        person("acme/alice", "acme", iss="http://evil.test"),
+        person("acme/alice", "acme")[:-4] + "AAAA",
         "not-a-token",
     ]:
         code, body = http("SELECT 1", bad)
@@ -156,10 +193,11 @@ def test_rejected_tokens(started_cluster):
 
 
 def test_bearer_does_not_mix_with_a_password(started_cluster):
-    code, body = http("SELECT currentUser()", token(sub="acme/alice", owner="acme"), "?user=default")
+    code, body = http("SELECT currentUser()", person("acme/alice", "acme"), "?user=default")
     assert code != "200" and "not allowed to use" in body, body
 
 
 def test_native_protocol_jwt(started_cluster):
-    assert native("SELECT currentUser(), currentOrg() FORMAT TSV", token(sub="zoo/bob", owner="zoo")) == "zoo/bob\tzoo\n"
-    assert native("SELECT count() FROM event.fact", token(sub="zoo/bob", owner="zoo")) == "1\n"
+    bob = person("zoo/bob", "zoo")
+    assert native("SELECT currentUser(), currentOrg() FORMAT TSV", bob) == "zoo/bob\tzoo\n"
+    assert native("SELECT count() FROM event.fact", bob) == "1\n"

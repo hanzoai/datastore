@@ -21,20 +21,21 @@ class AccessControl;
 /// user it authenticates is ephemeral, named by the token's `sub`, held in memory with no roles of
 /// its own. What the caller may do is decided from the token, per session:
 ///   - AuthResult::roles: the roles every identity holds (`roles`), plus those the `rules` grant;
-///   - AuthResult::org: the token's `owner`, read in SQL as currentOrg().
+///   - AuthResult::org: the bearer's home org (IAMIdentity::org), read in SQL as currentOrg().
 /// Roles and row policies are ordinary SQL objects; this directory only decides which roles a token holds.
 ///
 ///     <user_directories>
 ///         <iam>
-///             <issuer>https://hanzo.id</issuer>      <!-- default -->
-///             <audience>datastore</audience>         <!-- default -->
-///             <roles><tenant/></roles>               <!-- granted to every identity -->
+///             <issuer>https://hanzo.id</issuer>            <!-- default -->
+///             <audience>datastore</audience>               <!-- default -->
+///             <superadmin_kid>cert-admin</superadmin_kid>  <!-- default -->
+///             <roles><tenant/></roles>                     <!-- granted to every identity -->
 ///             <rules>
-///                 <!-- a program: a client_credentials token issued to this IAM application (azp) -->
+///                 <!-- a program: a token IAM signed `type: application`, issued to this application (azp) -->
 ///                 <rule><application>hanzo-cloud</application><role>sink</role></rule>
-///                 <!-- a person: any token that is not a program's -->
+///                 <!-- a person: not a program, and a member of at least one org -->
 ///                 <rule><person/><role>reader</role></rule>
-///                 <!-- SuperAdmin: owner == "admin" -->
+///                 <!-- SuperAdmin: a person whose home org is admin, signed with superadmin_kid -->
 ///                 <rule><superadmin/><role>superadmin</role></rule>
 ///             </rules>
 ///         </iam>
@@ -43,9 +44,6 @@ class IAMAccessStorage : public IAccessStorage
 {
 public:
     static constexpr char STORAGE_TYPE[] = "iam";
-
-    /// SuperAdmin is exactly this: the token acts in the reserved `admin` organization.
-    static constexpr char SUPERADMIN_ORG[] = "admin";
 
     /// `fetch` replaces the HTTP GET used to read the issuer's discovery document and JWKS.
     IAMAccessStorage(
@@ -68,9 +66,9 @@ public:
     {
         enum class Kind : uint8_t
         {
-            APPLICATION, /// a program token (`type` == "application") whose `azp` is `application`
-            PERSON,      /// a token that is not a program's
-            SUPERADMIN,  /// `owner` == SUPERADMIN_ORG
+            APPLICATION, /// a program (IAMIdentity::program) whose `azp` is `application`
+            PERSON,      /// a person (IAMIdentity::person)
+            SUPERADMIN,  /// SuperAdmin (IAMIdentity::superadmin)
         };
 
         Kind kind;

@@ -8,6 +8,10 @@
 
 #include <gtest/gtest.h>
 
+#include <map>
+#include <memory>
+#include <vector>
+
 using namespace DB;
 using namespace DB::IAMTest;
 
@@ -72,9 +76,12 @@ TEST_F(IAMVerifierTest, AcceptsEachAllowedAlgorithm)
     {
         const auto identity = verifier.verify(sign(claims(*key), *key));
         EXPECT_EQ(identity.subject, "acme/alice") << key->algorithm;
-        EXPECT_EQ(identity.org, "acme");
+        EXPECT_EQ(identity.org, "acme");  /// the home org from `orgs`, not `owner` ("hanzo")
         EXPECT_EQ(identity.application, "acme-console");
         EXPECT_FALSE(identity.program);
+        EXPECT_TRUE(identity.person);
+        EXPECT_FALSE(identity.superadmin);
+        EXPECT_EQ(identity.kid, key->kid);
         EXPECT_GT(identity.expires_at, Clock::to_time_t(Clock::now()));
     }
     /// One discovery, one JWKS: the keys are cached.
@@ -85,20 +92,23 @@ TEST_F(IAMVerifierTest, ReadsProgramTokens)
 {
     auto verifier = makeVerifier();
     const auto identity = verifier.verify(sign(
-        claims(*rsa).set_subject("admin/events").set_payload_claim("type", jwt::claim(String("application")))
-            .set_payload_claim("azp", jwt::claim(String("hanzo-cloud"))).set_payload_claim("owner", jwt::claim(String("hanzo"))),
+        claims(*rsa, {"orgs"}).set_subject("admin/cloud").set_payload_claim("type", jwt::claim(String("application")))
+            .set_payload_claim("azp", jwt::claim(String("hanzo-cloud"))),
         *rsa));
     EXPECT_TRUE(identity.program);
+    EXPECT_FALSE(identity.person);
     EXPECT_EQ(identity.application, "hanzo-cloud");
-    EXPECT_EQ(identity.org, "hanzo");
+    /// A program's org is a membership IAM granted its application, never its `owner`.
+    EXPECT_EQ(identity.org, "");
 }
 
 TEST_F(IAMVerifierTest, AcceptsAudienceArrayAndTokenWithoutOrg)
 {
     auto verifier = makeVerifier();
     picojson::array audiences{picojson::value("console"), picojson::value(audience)};
-    const auto identity = verifier.verify(sign(claims(*rsa, {"owner"}).set_audience(audiences), *rsa));
+    const auto identity = verifier.verify(sign(claims(*rsa, {"orgs"}).set_audience(audiences), *rsa));
     EXPECT_EQ(identity.org, "");
+    EXPECT_FALSE(identity.person);
 }
 
 TEST_F(IAMVerifierTest, RejectsWrongIssuerAndAudience)
@@ -164,7 +174,7 @@ TEST_F(IAMVerifierTest, RejectsForgedSignature)
     /// An honest token whose payload was swapped for another org.
     const String honest = sign(claims(*rsa), *rsa);
     const String forged_payload = base64url(
-        R"({"iss":")" + issuer + R"(","aud":")" + audience + R"(","sub":"acme/alice","owner":"admin","exp":)"
+        R"({"iss":")" + issuer + R"(","aud":")" + audience + R"(","sub":"acme/alice","orgs":[{"org":"admin"}],"exp":)"
         + std::to_string(Clock::to_time_t(Clock::now()) + 600) + "}");
     expectRejected(verifier, honest.substr(0, honest.find('.')) + "." + forged_payload + honest.substr(honest.rfind('.')));
     /// Garbage.
@@ -181,7 +191,17 @@ TEST_F(IAMVerifierTest, RejectsWhatIsNotAnAccessToken)
     expectRejected(verifier, sign(claims(*rsa, {"sub"}), *rsa));
     expectRejected(verifier, sign(claims(*rsa).set_subject(""), *rsa));
     expectRejected(verifier, sign(claims(*rsa).set_subject("acme/\nalice"), *rsa));
-    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("owner", picojson::value(int64_t{7})), *rsa));
+    /// A membership set in any shape but authz.Membership's is refused, not read around.
+    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("orgs", picojson::value(String("acme"))), *rsa));
+    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("orgs", picojson::value(picojson::array{picojson::value(String("acme"))})), *rsa));
+    picojson::object numeric_org;
+    numeric_org["org"] = picojson::value(int64_t{7});
+    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("orgs", picojson::value(picojson::array{picojson::value(numeric_org)})), *rsa));
+    picojson::object numeric_role;
+    numeric_role["org"] = picojson::value(String("acme"));
+    numeric_role["role"] = picojson::value(true);
+    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("orgs", picojson::value(picojson::array{picojson::value(numeric_role)})), *rsa));
+    expectRejected(verifier, sign(claims(*rsa).set_payload_claim("orgs", memberships({"acme\nzoo"})), *rsa));
     expectRejected(verifier, sign(claims(*rsa, {"kid"}), *rsa));
 }
 
@@ -251,6 +271,67 @@ TEST_F(IAMVerifierTest, FailsClosedWithoutKeys)
         test_issuer.discovery = R"({"issuer":")" + issuer + R"(","jwks_uri":"http://iam.test/v1/iam/.well-known/jwks"})";
         auto verifier = makeVerifier();
         expectRejected(verifier, sign(claims(*rsa), *rsa));
+    }
+}
+
+/// hanzoai/authz testdata/claims.json, from the contrib/authz submodule: the claim predicates as data,
+/// which authz's own TestClaimVectors reads too. Both suites hold their reader to the same cases.
+constexpr char claim_vectors[] = {
+#embed "../../../contrib/authz/testdata/claims.json"
+};
+
+TEST(IAMVerifierVectors, AgreeWithAuthz)
+{
+    picojson::value document;
+    ASSERT_EQ(picojson::parse(document, String(claim_vectors, sizeof(claim_vectors))), "");
+    const auto & vectors = document.get<picojson::object>();
+    const String superadmin_kid = vectors.at("superadmin_kid").get<std::string>();
+    const auto & cases = vectors.at("cases").get<picojson::array>();
+    ASSERT_FALSE(cases.empty());
+
+    /// One key per kid the vectors name, all published by one issuer.
+    std::map<String, std::unique_ptr<TestKey>> keys;
+    std::vector<const TestKey *> published;
+    for (const auto & entry : cases)
+    {
+        const String kid = entry.get<picojson::object>().at("kid").get<std::string>();
+        if (!keys.contains(kid))
+        {
+            keys[kid] = std::make_unique<TestKey>(makeKey(kid, "RS256"));
+            published.push_back(keys[kid].get());
+        }
+    }
+
+    TestIssuer test_issuer;
+    test_issuer.keys = jwks(published);
+    IAMVerifier::Params params;
+    params.issuer = issuer;
+    params.audience = audience;
+    params.superadmin_kid = superadmin_kid;
+    IAMVerifier verifier(params, test_issuer.fetch());
+
+    for (const auto & entry : cases)
+    {
+        const auto & vector = entry.get<picojson::object>();
+        const String name = vector.at("name").get<std::string>();
+        const auto & key = *keys.at(vector.at("kid").get<std::string>());
+
+        /// The vector's claims, inside an otherwise honest token: issuer, audience, lifetime.
+        auto token = jwt::create()
+            .set_key_id(key.kid)
+            .set_issuer(issuer)
+            .set_audience(audience)
+            .set_issued_at(Clock::now())
+            .set_expires_at(Clock::now() + std::chrono::minutes(10))
+            .set_payload_claim("tokenType", jwt::claim(String("access-token")));
+        for (const auto & [claim, value] : vector.at("claims").get<picojson::object>())
+            token.set_payload_claim(claim, value);
+
+        const auto identity = verifier.verify(sign(token, key));
+        EXPECT_EQ(identity.org, vector.at("org").get<std::string>()) << name;
+        EXPECT_EQ(identity.program, vector.at("program").get<bool>()) << name;
+        EXPECT_EQ(identity.person, vector.at("person").get<bool>()) << name;
+        EXPECT_EQ(identity.superadmin, vector.at("superadmin").get<bool>()) << name;
     }
 }
 

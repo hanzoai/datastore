@@ -40,7 +40,7 @@ struct AuthResult
     /// Roles the directory grants for this session only (applied as external roles), decided from
     /// what the credential says rather than stored on the user; e.g. from the claims of an IAM token.
     std::vector<UUID> roles = {};
-    /// Organization the credential acts in (the `owner` claim of an IAM token); empty when none.
+    /// Organization the credential acts in (an IAM token's home org, IAMIdentity::org); empty when none.
     /// Bound to the session and read by currentOrg().
     String org = {};
 };

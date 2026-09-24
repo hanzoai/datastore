@@ -409,3 +409,6 @@
 [submodule "contrib/zxc"]
 	path = contrib/zxc
 	url = https://github.com/ClickHouse/zxc
+[submodule "contrib/authz"]
+	path = contrib/authz
+	url = https://github.com/hanzoai/authz

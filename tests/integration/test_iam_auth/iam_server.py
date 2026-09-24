@@ -1,10 +1,14 @@
 """A stand-in for Hanzo IAM, run inside the test container on http://localhost:8000.
 
 It serves what the datastore reads from an issuer (the OIDC discovery document and the JWKS)
-and, for the test only, mints RS256 access tokens on GET /token. The signing key is generated
-at start with the openssl CLI, so the container needs nothing beyond python3 and openssl.
+and, for the test only, mints RS256 access tokens on GET /token. Each org signs with its own
+key, as IAM does: `cert-hanzo` and `cert-admin`. The keys are generated at start with the
+openssl CLI, so the container needs nothing beyond python3 and openssl.
 
-    GET /token?sub=acme/alice&owner=acme[&azp=...&type=application&aud=...&exp_in=...&kid=...]
+    GET /token?sub=acme/alice&orgs=acme,zoo[&owner=...&azp=...&type=application&aud=...&exp_in=...&kid=...]
+
+`orgs` is the membership set, home org first, as IAM signs it; `owner` is the org of the
+application the token was minted through and should decide nothing.
 """
 
 import base64
@@ -16,7 +20,7 @@ import time
 import urllib.parse
 
 ISSUER = "http://localhost:8000"
-KID = "cert-test"
+KIDS = ["cert-hanzo", "cert-admin"]
 
 
 def b64url(data: bytes) -> str:
@@ -27,21 +31,26 @@ def int_bytes(value: int) -> bytes:
     return value.to_bytes((value.bit_length() + 7) // 8, "big")
 
 
-KEY_FILE = tempfile.NamedTemporaryFile(suffix=".pem", delete=False).name
-subprocess.run(
-    ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", KEY_FILE],
-    check=True,
-    capture_output=True,
-)
-MODULUS = int(
-    subprocess.run(["openssl", "rsa", "-in", KEY_FILE, "-noout", "-modulus"], check=True, capture_output=True, text=True)
-    .stdout.strip()
-    .split("=", 1)[1],
-    16,
-)
+def generate() -> str:
+    path = tempfile.NamedTemporaryFile(suffix=".pem", delete=False).name
+    subprocess.run(
+        ["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", path],
+        check=True,
+        capture_output=True,
+    )
+    return path
+
+
+def modulus(path: str) -> int:
+    out = subprocess.run(["openssl", "rsa", "-in", path, "-noout", "-modulus"], check=True, capture_output=True, text=True)
+    return int(out.stdout.strip().split("=", 1)[1], 16)
+
+
+KEY_FILES = {kid: generate() for kid in KIDS}
 JWKS = {
     "keys": [
-        {"kty": "RSA", "use": "sig", "alg": "RS256", "kid": KID, "n": b64url(int_bytes(MODULUS)), "e": b64url(int_bytes(65537))}
+        {"kty": "RSA", "use": "sig", "alg": "RS256", "kid": kid, "n": b64url(int_bytes(modulus(path))), "e": b64url(int_bytes(65537))}
+        for kid, path in KEY_FILES.items()
     ]
 }
 DISCOVERY = {"issuer": ISSUER, "jwks_uri": ISSUER + "/v1/iam/.well-known/jwks"}
@@ -49,7 +58,8 @@ DISCOVERY = {"issuer": ISSUER, "jwks_uri": ISSUER + "/v1/iam/.well-known/jwks"}
 
 def mint(query: dict) -> str:
     now = int(time.time())
-    header = {"alg": "RS256", "typ": "JWT", "kid": query.get("kid", KID)}
+    kid = query.get("kid", "cert-hanzo")
+    header = {"alg": "RS256", "typ": "JWT", "kid": kid}
     payload = {
         "iss": query.get("iss", ISSUER),
         "aud": query.get("aud", "datastore"),
@@ -62,9 +72,12 @@ def mint(query: dict) -> str:
     for claim in ("owner", "azp", "type"):
         if claim in query:
             payload[claim] = query[claim]
+    if "orgs" in query:
+        payload["orgs"] = [{"org": org, "role": "member"} for org in query["orgs"].split(",") if org]
     signing_input = b64url(json.dumps(header).encode()) + "." + b64url(json.dumps(payload).encode())
     signature = subprocess.run(
-        ["openssl", "dgst", "-sha256", "-sign", KEY_FILE],
+        # A kid nobody published is signed with some real key, so only the kid is wrong.
+        ["openssl", "dgst", "-sha256", "-sign", KEY_FILES.get(kid, KEY_FILES["cert-hanzo"])],
         input=signing_input.encode(),
         check=True,
         capture_output=True,

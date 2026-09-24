@@ -12,10 +12,11 @@ namespace DB
 namespace
 {
 
-/// The organization the caller's credential acts in: the `owner` claim of the Hanzo IAM access token
-/// the session authenticated with (Context::getOrg). NULL when the credential names no organization,
-/// which includes every login that is not an IAM token. NULL, not '', so that a row policy
-/// `USING org = currentOrg()` matches no row at all for such a caller, including rows whose org is ''.
+/// The organization the caller's credential acts in: the home org of the Hanzo IAM access token the
+/// session authenticated with, the first entry of its signed `orgs` (Context::getOrg). NULL when the
+/// credential names no organization, which includes every login that is not an IAM token. NULL, not
+/// '', so that a row policy `USING org = currentOrg()` matches no row for such a caller, including
+/// rows whose org is ''.
 class FunctionCurrentOrg final : public IFunction
 {
     const String org;
@@ -55,8 +56,8 @@ public:
 REGISTER_FUNCTION(CurrentOrg)
 {
     FunctionDocumentation::Description description = R"(
-Returns the organization the current credential acts in: the `owner` claim of the Hanzo IAM access token
-the session authenticated with. Returns `NULL` when the credential names no organization, which includes
+Returns the organization the current credential acts in: the home org of the Hanzo IAM access token the
+session authenticated with, which is the first entry of its signed `orgs` membership set. Returns `NULL` when the credential names no organization, which includes
 every login that is not an IAM token.
 
 It is the function row policies confine a tenant with: `CREATE ROW POLICY ... USING org = currentOrg()`

@@ -4,6 +4,7 @@
         <iam>
             <issuer>http://localhost:8000</issuer>
             <audience>datastore</audience>
+            <superadmin_kid>cert-admin</superadmin_kid>
             <roles>
                 <tenant/>
             </roles>
@@ -15,6 +16,10 @@
                 <rule>
                     <application>hanzo-o11y</application>
                     <role>writer</role>
+                </rule>
+                <rule>
+                    <application>hanzo-o11y</application>
+                    <role>schema</role>
                 </rule>
                 <rule>
                     <person/>

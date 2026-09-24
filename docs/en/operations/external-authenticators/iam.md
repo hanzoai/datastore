@@ -42,9 +42,27 @@ A native connection ends with its token: every query checks the token's `exp`.
 `<appOwner>/<app>` for a program). It has no roles of its own. A token whose `sub` names a user of
 another directory (e.g. `users.xml`) is refused.
 
-**Organization.** The token's `owner` claim, bound to the session and read in SQL as
-[`currentOrg()`](/sql-reference/functions/other-functions#currentOrg): `Nullable(String)`, `NULL` when
-the token names no organization and for every login that is not an IAM token. So a row policy
+The claims are read exactly as [hanzoai/authz](https://github.com/hanzoai/authz) publishes them, and the
+two readers are held to one statement of them: authz's `testdata/claims.json`, which authz's own tests
+and this server's gtests both run (it is embedded from the `contrib/authz` submodule).
+
+- **Organization** is the bearer's HOME org: the first entry of the signed `orgs` membership set, which
+  IAM writes home-first from the user record (`authz.Claims.Home`). A token with no membership set, an
+  empty one, or one whose first entry names no org has no organization. A malformed `orgs` (not an
+  array of objects with string `org`/`role`) is refused.
+- **`owner` decides nothing.** IAM stamps the org of the APPLICATION a token was minted through into
+  it, so reading it would let a person choose their tenant, and reach SuperAdmin, by choosing an
+  application.
+- **Program**: IAM signed `type: application` (a `client_credentials` or workload token). Its
+  organization is a membership IAM granted its application, if any; never its `owner`.
+- **Person**: not a program, and a member of at least one org (`!authz.Claims.Machine`).
+- **SuperAdmin**: a person whose home org is exactly `admin`, in a token signed with the admin org's own
+  key (`superadmin_kid`, default `cert-admin`). Never a program, never by an `admin` membership next to
+  another home org, never by `owner`.
+
+The organization is bound to the session and read in SQL as
+[`currentOrg()`](/sql-reference/functions/other-functions#currentOrg): `Nullable(String)`, `NULL` without
+one and for every login that is not an IAM token. So a row policy
 
 ```sql
 CREATE ROW POLICY tenant ON event.* USING org = currentOrg() TO tenant;
@@ -53,15 +71,13 @@ CREATE ROW POLICY tenant ON event.* USING org = currentOrg() TO tenant;
 shows each caller its own organization's rows, and a caller without an organization no row at all
 (`org = NULL` matches nothing, including rows whose `org` is `''`).
 
-**SuperAdmin** is exactly `owner == 'admin'`. Nothing else: an `admin` entry in `groups`/`orgs` is not.
-
 **Roles.** Granted per session, from the token, by the rules below. Roles and row policies are ordinary
-SQL objects, created by migrations; the directory only decides which roles a token holds. A role a rule
-names that does not exist is not granted (and is logged). Two tokens of one subject never share
-authorization: roles and organization belong to the session, not the user, a named HTTP session
-(`session_id`) opened by one token refuses a token carrying other roles or another organization,
-query cache entries are readable only in the organization that wrote them, and asynchronous inserts
-are batched and flushed per session authorization.
+SQL objects; the directory only decides which roles a token holds. A role a rule names that does not
+exist is not granted (and is logged). Two tokens of one subject never share authorization: roles and
+organization belong to the session, not the user, a named HTTP session (`session_id`) opened by one
+token refuses a token carrying other roles or another organization, query cache entries are readable
+only in the organization that wrote them, and asynchronous inserts are batched and flushed per session
+authorization.
 
 ## Configuration {#configuration}
 
@@ -73,6 +89,7 @@ One section in `config.d`. Nothing in it is secret.
         <iam>
             <issuer>https://hanzo.id</issuer>
             <audience>datastore</audience>
+            <superadmin_kid>cert-admin</superadmin_kid>
 
             <!-- Granted to every identity. -->
             <roles>
@@ -85,12 +102,12 @@ One section in `config.d`. Nothing in it is secret.
                     <application>hanzo-cloud</application>
                     <role>sink</role>
                 </rule>
-                <!-- A person: any token that is not a program's. -->
+                <!-- A person: not a program, and a member of at least one org. -->
                 <rule>
                     <person/>
                     <role>reader</role>
                 </rule>
-                <!-- SuperAdmin: owner == "admin". -->
+                <!-- SuperAdmin: a person whose home org is admin, signed with superadmin_kid. -->
                 <rule>
                     <superadmin/>
                     <role>superadmin</role>
@@ -105,8 +122,9 @@ One section in `config.d`. Nothing in it is secret.
 |---|---|
 | `issuer` | OIDC issuer, an absolute `https` URL. Default `https://hanzo.id`. |
 | `audience` | Required member of `aud`. Default `datastore`. |
+| `superadmin_kid` | The admin org's signing key; SuperAdmin holds only for a token it signed. Default `cert-admin`. |
 | `roles` | Roles every identity holds. |
-| `rules/rule` | One matcher and one `role`. Matchers: `<application>client-id</application>` (a program token whose `azp` is that client id), `<person/>` (a token that is not a program's), `<superadmin/>` (`owner == "admin"`). Rules add up; a rule with no matcher, two matchers or no role is a configuration error. |
+| `rules/rule` | One matcher and one `role`. Matchers: `<application>client-id</application>` (a program token whose `azp` is that client id), `<person/>` (a person, as above), `<superadmin/>` (SuperAdmin, as above). Rules add up; a rule with no matcher, two matchers or no role is a configuration error. |
 
 The Hanzo image ships this section as `/etc/datastore-server/config.d/datastore-iam.xml`
 (`docker/server/datastore-iam.xml`). A binary without the IAM directory refuses to start on it, so it
@@ -114,27 +132,38 @@ ships only with one that has it.
 
 ## Roles and row policies for Hanzo {#hanzo}
 
-The roles and policies of the event plane are `hanzoai/o11y` `deploy/datastore/migrations/0005_iam_roles.sql`:
+Two roles ship with the image as users-config roles (`docker/server/datastore-iam-roles.xml`, installed
+in `users.d`), because something has to exist before the first migration can run:
+
+- `superadmin`: `GRANT ALL ON *.* WITH GRANT OPTION`.
+- `schema`: what a schema's owning service needs to run its own migrations as its own IAM application,
+  with no person, no SuperAdmin and no password. DDL and row policies on `event.*` and `attic.*`, `SELECT`
+  and `INSERT` on `event.*` with grant option (so it can give the event-plane roles their rights and
+  nothing outside `event`), `CREATE ROLE` on exactly `tenant`, `reader`, `writer` and `sink`, and reads of
+  the `system` tables its guards query.
+
+The event plane's own roles and policies are `hanzoai/o11y` `deploy/datastore/migrations/0005_iam_roles.sql`,
+run by the o11y application under `schema`:
 
 ```sql
 CREATE ROLE IF NOT EXISTS tenant;
 CREATE ROLE IF NOT EXISTS reader;
 CREATE ROLE IF NOT EXISTS writer;
 CREATE ROLE IF NOT EXISTS sink;
-CREATE ROLE IF NOT EXISTS superadmin;
 
 GRANT SELECT ON event.* TO reader;
 GRANT INSERT ON event.* TO writer;
 GRANT INSERT ON event.fact TO sink;
-GRANT ALL ON *.* TO superadmin WITH GRANT OPTION;
 
 CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant;
 CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin;
+CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema;
 ```
 
 The confinement is on `tenant`, the role every identity holds, so a role granted `SELECT` later is
-confined without anyone extending the policy. Row policies filter reads only; `sink` and `writer` are the
-platform's ingest and insert rows for every organization.
+confined without anyone extending the policy. `schema` sees every row of its own plane, because a
+migration that backfills would otherwise read none and copy nothing. Row policies filter reads only;
+`sink` and `writer` are the platform's ingest and insert rows for every organization.
 
 ## Limits {#limits}
 

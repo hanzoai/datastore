@@ -4,14 +4,17 @@
       (native protocol: the client's JWT login; HTTP: Authorization: Bearer). There are no
       stored users and no database passwords for them: the directory verifies the token
       against the issuer's published keys, names an ephemeral user after its `sub`, and
-      decides the roles the session holds from the token's claims. The token's `owner`
-      is the session's organization, read in SQL as currentOrg().
+      decides the roles the session holds from the token's claims. The session's
+      organization, read in SQL as currentOrg(), is the bearer's home org: the first entry
+      of the signed `orgs` membership set. The `owner` claim decides nothing; it names the
+      org of the application a token was minted through.
 
       Nothing here is secret: the keys are fetched from the issuer's public JWKS.
 
-      The roles and their row policies are SQL objects created by the o11y schema
-      migrations (deploy/datastore/migrations in hanzoai/o11y). A role named here that
-      does not exist yet is not granted, and the server logs a warning.
+      superadmin and schema are declared in users.d (datastore-iam-roles.xml) so they exist
+      before any SQL runs; tenant, reader, writer and sink and their row policies are created
+      by the o11y schema migration 0005, run by the o11y application under `schema`. A role
+      named here that does not exist yet is not granted, and the server logs a warning.
 
       Documentation: docs/en/operations/external-authenticators/iam.md.
 
@@ -22,6 +25,8 @@
         <iam>
             <issuer>https://hanzo.id</issuer>
             <audience>datastore</audience>
+            <!-- SuperAdmin holds only for a token signed with the admin org's own key. -->
+            <superadmin_kid>cert-admin</superadmin_kid>
 
             <!-- Every identity. Carries the org confinement: USING org = currentOrg(). -->
             <roles>
@@ -38,14 +43,19 @@
                     <application>hanzo-o11y</application>
                     <role>writer</role>
                 </rule>
+                <!-- The telemetry schema's owner runs its own migrations as itself. -->
+                <rule>
+                    <application>hanzo-o11y</application>
+                    <role>schema</role>
+                </rule>
 
-                <!-- People: every token that is not a program's. -->
+                <!-- People: not a program, and a member of at least one org. -->
                 <rule>
                     <person/>
                     <role>reader</role>
                 </rule>
 
-                <!-- SuperAdmin: owner == "admin", and nothing else. -->
+                <!-- SuperAdmin: a person whose home org is admin, signed with superadmin_kid. -->
                 <rule>
                     <superadmin/>
                     <role>superadmin</role>

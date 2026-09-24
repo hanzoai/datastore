@@ -143,7 +143,23 @@ using Clock = std::chrono::system_clock;
 
 using Builder = decltype(jwt::create());
 
-/// Claims an honest IAM access token for `acme/alice` carries; `omit` names claims to leave out.
+/// A signed `orgs` claim: the membership set, home org first, each `{"org": ..., "role": "member"}`.
+inline picojson::value memberships(const std::vector<String> & orgs)
+{
+    picojson::array set;
+    for (const auto & org : orgs)
+    {
+        picojson::object membership;
+        membership["org"] = picojson::value(org);
+        membership["role"] = picojson::value(String("member"));
+        set.emplace_back(membership);
+    }
+    return picojson::value(set);
+}
+
+/// Claims an honest IAM access token carries for `acme/alice`, home org `acme`, minted through an
+/// application of another org (so `owner`, the application's org, is `hanzo`); `omit` names claims
+/// to leave out.
 inline Builder claims(const TestKey & key, const std::set<String> & omit = {})
 {
     auto token = jwt::create();
@@ -156,8 +172,9 @@ inline Builder claims(const TestKey & key, const std::set<String> & omit = {})
         token.set_subject("acme/alice");
     if (!omit.contains("exp"))
         token.set_expires_at(Clock::now() + std::chrono::minutes(10));
-    if (!omit.contains("owner"))
-        token.set_payload_claim("owner", jwt::claim(String("acme")));
+    if (!omit.contains("orgs"))
+        token.set_payload_claim("orgs", memberships({"acme"}));
+    token.set_payload_claim("owner", jwt::claim(String("hanzo")));
     token.set_payload_claim("azp", jwt::claim(String("acme-console")));
     token.set_payload_claim("tokenType", jwt::claim(String("access-token")));
     return token;

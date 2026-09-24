@@ -367,7 +367,7 @@ protected:
     std::optional<UUID> user_id;
     std::shared_ptr<std::vector<UUID>> current_roles;
     std::shared_ptr<std::vector<UUID>> external_roles;
-    /// Organization the authenticated credential acts in (the `owner` claim of an IAM token), empty for
+    /// Organization the authenticated credential acts in (an IAM token's home org), empty for
     /// every other kind of login. Set by Session, never from SQL; read by currentOrg().
     String org;
     std::shared_ptr<const SettingsConstraintsAndProfileIDs> settings_constraints_and_current_profiles;

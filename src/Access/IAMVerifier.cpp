@@ -381,19 +381,51 @@ IAMIdentity IAMVerifier::verify(const String & token) const
         throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token is a '{}', not an access token", quote(*token_type));
 
     IAMIdentity identity;
+    identity.kid = kid;
     identity.subject = stringClaim(*decoded, "sub").value_or("");
     if (!isName(identity.subject))
         throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token 'sub' is missing, empty, too long or not printable");
-
-    identity.org = stringClaim(*decoded, "owner").value_or("");
-    if (!identity.org.empty() && !isName(identity.org))
-        throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token 'owner' is too long or not printable");
 
     identity.application = stringClaim(*decoded, "azp").value_or("");
     if (!identity.application.empty() && !isName(identity.application))
         throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token 'azp' is too long or not printable");
 
     identity.program = stringClaim(*decoded, "type").value_or("") == "application";
+
+    /// The membership set, home org first. Its shape is authz.Membership: a token IAM did not sign
+    /// in that shape is refused, never read around.
+    size_t memberships = 0;
+    if (decoded->has_payload_claim("orgs"))
+    {
+        const auto orgs = decoded->get_payload_claim("orgs");
+        if (orgs.get_type() != jwt::json::type::array)
+            throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token claim 'orgs' is not an array");
+        const auto entries = orgs.as_array();
+        for (const auto & entry : entries)
+        {
+            if (!entry.is<picojson::object>())
+                throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token claim 'orgs' holds a non-object");
+            for (const auto * field : {"org", "role"})
+            {
+                const auto & membership = entry.get<picojson::object>();
+                const auto it = membership.find(field);
+                if (it != membership.end() && !it->second.is<std::string>())
+                    throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token membership '{}' is not a string", field);
+            }
+        }
+        memberships = entries.size();
+        if (memberships > 0)
+        {
+            const auto & home = entries.front().get<picojson::object>();
+            if (const auto it = home.find("org"); it != home.end())
+                identity.org = it->second.get<std::string>();
+        }
+    }
+    if (!identity.org.empty() && !isName(identity.org))
+        throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM token home org is too long or not printable");
+
+    identity.person = !identity.program && memberships > 0;
+    identity.superadmin = identity.person && identity.org == "admin" && identity.kid == params.superadmin_kid;
     identity.expires_at = std::chrono::system_clock::to_time_t(decoded->get_expires_at());
     return identity;
 }

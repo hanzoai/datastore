@@ -94,12 +94,15 @@ IAMVerifier::Params parseParams(const Poco::Util::AbstractConfiguration & config
     IAMVerifier::Params params;
     params.issuer = config.getString(prefix + ".issuer", params.issuer);
     params.audience = config.getString(prefix + ".audience", params.audience);
+    params.superadmin_kid = config.getString(prefix + ".superadmin_kid", params.superadmin_kid);
 
     const Poco::URI issuer(params.issuer);
     if ((issuer.getScheme() != "https" && issuer.getScheme() != "http") || issuer.getHost().empty())
         throw Exception(ErrorCodes::BAD_ARGUMENTS, "IAM user directory: 'issuer' must be an absolute URL, got '{}'", params.issuer);
     if (params.audience.empty())
         throw Exception(ErrorCodes::BAD_ARGUMENTS, "IAM user directory: 'audience' is empty");
+    if (params.superadmin_kid.empty())
+        throw Exception(ErrorCodes::BAD_ARGUMENTS, "IAM user directory: 'superadmin_kid' is empty");
     return params;
 }
 
@@ -190,6 +193,7 @@ String IAMAccessStorage::getStorageParamsJSON() const
     Poco::JSON::Object json;
     json.set("issuer", verifier.getParams().issuer);
     json.set("audience", verifier.getParams().audience);
+    json.set("superadmin_kid", verifier.getParams().superadmin_kid);
 
     Poco::JSON::Array roles_json;
     for (const auto & role : common_roles)
@@ -227,8 +231,8 @@ Strings IAMAccessStorage::getRoleNames(const IAMIdentity & identity) const
         switch (rule.kind)
         {
             case Rule::Kind::APPLICATION: matches = identity.program && identity.application == rule.application; break;
-            case Rule::Kind::PERSON: matches = !identity.program; break;
-            case Rule::Kind::SUPERADMIN: matches = identity.org == SUPERADMIN_ORG; break;
+            case Rule::Kind::PERSON: matches = identity.person; break;
+            case Rule::Kind::SUPERADMIN: matches = identity.superadmin; break;
         }
         if (matches && std::find(names.begin(), names.end(), rule.role) == names.end())
             names.push_back(rule.role);

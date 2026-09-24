@@ -977,6 +977,10 @@ if (ENABLE_TESTS)
 
     # The IAM gtests on their own (they are in unit_tests_dbms too). The image build runs this binary
     # as its gate: the whole suite is hours of compilation the image build cannot afford, this is minutes.
+    # gtest_iam_verifier.cpp embeds hanzoai/authz's claim vectors (contrib/authz submodule).
+    set_source_files_properties(Access/tests/gtest_iam_verifier.cpp PROPERTIES OBJECT_DEPENDS
+        "${CMAKE_SOURCE_DIR}/contrib/authz/testdata/claims.json")
+
     datastore_add_executable(unit_tests_iam
         Common/tests/gtest_main.cpp
         Common/tests/gtest_global_context.cpp

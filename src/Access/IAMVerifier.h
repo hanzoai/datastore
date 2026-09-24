@@ -12,17 +12,31 @@
 namespace DB
 {
 
-/// What a verified Hanzo IAM access token says about its bearer.
+/// What a verified Hanzo IAM access token says about its bearer. The predicates are the ones
+/// hanzoai/authz publishes (Claims.Home, Claims.Program, Claims.Machine) and are held to its
+/// testdata/claims.json, which src/Access/tests/gtest_iam_verifier.cpp embeds.
+///
+/// `owner` is read for nothing: IAM stamps the org of the APPLICATION a token was minted through
+/// into it, so a person would pick their tenant, and reach SuperAdmin, by picking an application.
 struct IAMIdentity
 {
-    /// `sub`: `<org>/<name>` for a person, `<appOwner>/<app>` for a program.
+    /// `sub`: `<org>/<name>` or an id for a person, `<appOwner>/<app>` for a program.
     String subject;
-    /// `owner`: the organization the token acts in. Empty when the token names none.
+    /// The org the bearer acts in: the first entry of the signed `orgs` membership set, which IAM
+    /// writes home-first from the user record. Empty when the set is absent or empty, or its first
+    /// entry names no org: the bearer then acts in no org and a policy on currentOrg() shows it nothing.
     String org;
     /// `azp`: client id of the IAM application the token was issued to.
     String application;
-    /// `type == "application"`: minted by the client_credentials grant, no person present.
+    /// IAM signed `type: application`: a client_credentials (or workload) token, no person present.
     bool program = false;
+    /// A human: not a program, and a non-empty membership set.
+    bool person = false;
+    /// SuperAdmin: a person whose home org is the reserved `admin`, in a token signed with the admin
+    /// org's own key (Params::superadmin_kid). Never a program, never by membership elsewhere.
+    bool superadmin = false;
+    /// The `kid` of the key that verified the token.
+    String kid;
     /// `exp`, seconds since the epoch.
     time_t expires_at = 0;
 };
@@ -40,8 +54,9 @@ struct IAMIdentity
 /// before a key is looked up, so no public key is ever used as an HMAC secret.
 ///
 /// Claims: `iss` equals the issuer, `aud` contains the audience, `exp` is present and in the future,
-/// `nbf` and `iat` are not in the future (each within `Params::leeway`), `sub` is present, and
-/// `tokenType`, when present, is `access-token` (an id_token is not a credential).
+/// `nbf` and `iat` are not in the future (each within `Params::leeway`), `sub` is present,
+/// `tokenType`, when present, is `access-token` (an id_token is not a credential), and `orgs`, when
+/// present, is an array of objects whose `org` and `role` are strings.
 class IAMVerifier
 {
 public:
@@ -52,6 +67,8 @@ public:
         std::chrono::seconds leeway{60};
         std::chrono::seconds refresh{3600};
         std::chrono::seconds min_refresh{30};
+        /// The admin org's signing key: SuperAdmin holds only for a token this key signed.
+        String superadmin_kid = "cert-admin";
     };
 
     /// Returns the body of an HTTP GET of `url`; throws if the request fails or does not answer 200.
