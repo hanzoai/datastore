@@ -34,31 +34,25 @@ namespace DB::ErrorCodes
 namespace
 {
 
-/// The Hanzo deployment's rules (docker/server/datastore-iam.xml), pointed at the test issuer.
-const String directory_config = R"(
-<datastore>
-    <user_directories>
-        <iam>
-            <issuer>https://iam.test</issuer>
-            <audience>datastore</audience>
-            <superadmin_kid>cert-admin</superadmin_kid>
-            <roles><tenant/></roles>
-            <rules>
-                <rule><application>hanzo-cloud</application><role>sink</role></rule>
-                <rule><application>hanzo-o11y</application><role>writer</role></rule>
-                <rule><application>hanzo-o11y</application><role>schema</role></rule>
-                <rule><person/><role>reader</role></rule>
-                <rule><superadmin/><role>superadmin</role></rule>
-            </rules>
-        </iam>
-    </user_directories>
-</datastore>
-)";
+/// The file the image bakes into config.d (docker/server/datastore-iam.xml), not a copy of it: these
+/// tests hold the deployment's own rules to what they must grant.
+constexpr char deployment_config[] = {
+#embed "../../../docker/server/datastore-iam.xml"
+};
 
 Poco::AutoPtr<Poco::Util::XMLConfiguration> parseConfig(const String & xml)
 {
     std::istringstream stream(xml); // STYLE_CHECK_ALLOW_STD_STRING_STREAM
     return new Poco::Util::XMLConfiguration(stream);
+}
+
+/// The deployment's directory, pointed at the test issuer and nothing else changed.
+Poco::AutoPtr<Poco::Util::XMLConfiguration> deploymentConfig()
+{
+    auto config = parseConfig(String(deployment_config, sizeof(deployment_config)));
+    EXPECT_EQ(config->getString("user_directories.iam.issuer"), "https://hanzo.id");
+    config->setString("user_directories.iam.issuer", issuer);
+    return config;
 }
 
 class IAMAccessStorageTest : public ::testing::Test
@@ -75,14 +69,14 @@ protected:
         access_control = std::make_unique<AccessControl>();
         access_control->addMemoryStorage("memory", false);
         memory = access_control->getStorages().front();
-        for (const auto * name : {"tenant", "sink", "writer", "schema", "reader", "superadmin"})
+        for (const auto * name : {"tenant", "sink", "writer", "observer", "schema", "platform", "reader", "superadmin"})
         {
             auto role = std::make_shared<Role>();
             role->setName(name);
             roles[name] = memory->insert(role);
         }
 
-        auto config = parseConfig(directory_config);
+        auto config = deploymentConfig();
         iam = std::make_shared<IAMAccessStorage>("iam", *access_control, *config, "user_directories.iam", test_issuer.fetch());
         access_control->addStorage(iam);
     }
@@ -168,18 +162,36 @@ TEST_F(IAMAccessStorageTest, OwnerDecidesNothing)
 
 TEST_F(IAMAccessStorageTest, ProgramIsMappedByTheApplicationItWasIssuedTo)
 {
-    const auto sink = authenticate(program(*hanzo_key, "hanzo-cloud", "hanzo"));
-    EXPECT_EQ(sink.roles, rolesNamed({"tenant", "sink"}));
-    EXPECT_EQ(sink.org, "");  /// no membership granted: a program's `owner` is not its org
+    /// The event app: the only identity that inserts into event.fact.
+    const auto event = authenticate(program(*hanzo_key, "hanzo-event", "hanzo"));
+    EXPECT_EQ(event.roles, rolesNamed({"tenant", "sink", "observer"}));
+    EXPECT_EQ(event.org, "");  /// no membership granted: a program's `owner` is not its org
 
-    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo")).roles, rolesNamed({"tenant", "writer", "schema"}));
+    /// The telemetry plane, which also runs its own schema's migrations.
+    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo")).roles, rolesNamed({"tenant", "writer", "observer", "schema"}));
 
-    /// An application no rule names gets only the baseline, and a person is never a program: a human
-    /// who signs in through the sink's application is still a reader, not the sink.
+    /// The cloud host: its own hanzo database, and reads of the event plane. Never the sink.
+    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-cloud", "hanzo")).roles, rolesNamed({"tenant", "platform", "observer"}));
+
+    /// An application no rule names gets only the baseline.
     EXPECT_EQ(authenticate(program(*hanzo_key, "acme-crm", "acme")).roles, rolesNamed({"tenant"}));
-    const auto human_in_sink_app = sign(
-        claims(*hanzo_key).set_subject("hanzo/bob").set_payload_claim("azp", jwt::claim(String("hanzo-cloud"))), *hanzo_key);
-    EXPECT_EQ(authenticate(human_in_sink_app).roles, rolesNamed({"tenant", "reader"}));
+
+    /// A person is never a program: a human who signs in through one of these applications is a reader.
+    for (const auto * application : {"hanzo-event", "hanzo-o11y", "hanzo-cloud"})
+    {
+        const auto human = sign(
+            claims(*hanzo_key).set_subject("hanzo/bob").set_payload_claim("azp", jwt::claim(String(application))), *hanzo_key);
+        EXPECT_EQ(authenticate(human).roles, rolesNamed({"tenant", "reader"})) << application;
+    }
+
+    /// Nor is a token that says `type` is anything but IAM's word for a program.
+    const auto almost = sign(
+        claims(*hanzo_key, {"orgs"})
+            .set_subject("hanzo/hanzo-event")
+            .set_payload_claim("azp", jwt::claim(String("hanzo-event")))
+            .set_payload_claim("type", jwt::claim(String("program"))),
+        *hanzo_key);
+    EXPECT_EQ(authenticate(almost).roles, rolesNamed({"tenant"}));
 }
 
 TEST_F(IAMAccessStorageTest, SuperAdminIsHomeOrgAdminUnderTheAdminKey)
@@ -301,6 +313,18 @@ TEST_F(IAMAccessStorageTest, RejectsAmbiguousRules)
     EXPECT_THROW(IAMAccessStorage("iam", *access_control, *no_issuer, "iam", test_issuer.fetch()), Exception);
     auto no_kid = parseConfig("<datastore><iam><superadmin_kid></superadmin_kid></iam></datastore>");
     EXPECT_THROW(IAMAccessStorage("iam", *access_control, *no_kid, "iam", test_issuer.fetch()), Exception);
+}
+
+TEST_F(IAMAccessStorageTest, DeploymentNamesTheHanzoContract)
+{
+    const auto params = Poco::JSON::Parser().parse(iam->getStorageParamsJSON()).extract<Poco::JSON::Object::Ptr>();
+    EXPECT_EQ(params->getValue<String>("issuer"), issuer);
+    EXPECT_EQ(params->getValue<String>("audience"), "datastore");
+    EXPECT_EQ(params->getValue<String>("superadmin_kid"), "cert-admin");
+
+    const auto common = params->getArray("roles");
+    ASSERT_EQ(common->size(), 1u);
+    EXPECT_EQ(common->getElement<String>(0), "tenant");
 }
 
 TEST_F(IAMAccessStorageTest, DefaultsAreHanzoIAM)

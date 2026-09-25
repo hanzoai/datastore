@@ -1,0 +1,10 @@
+<datastore>
+    <!-- The one change to the image's own directory section (docker/server/datastore-iam.xml,
+         installed beside this file): the issuer is iam_server.py inside the test container.
+         config.d merges in name order, so this value replaces the image's. -->
+    <user_directories>
+        <iam>
+            <issuer>http://localhost:8000</issuer>
+        </iam>
+    </user_directories>
+</datastore>

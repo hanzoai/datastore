@@ -198,8 +198,8 @@ COPY --from=builder /src/docker/server/datastore-log-retention.xml /etc/datastor
 # stored passwords. Baked with the binary that understands it, because an older
 # binary refuses to start on an unknown user directory type.
 COPY --from=builder /src/docker/server/datastore-iam.xml /etc/datastore-server/config.d/
-# Its two bootstrap roles (superadmin, schema) are users-config roles, so they exist before any
-# SQL runs; the schema's own migrations create the rest.
+# Its three bootstrap roles (superadmin, schema, platform) are users-config roles, so they exist
+# before any SQL runs; the schema's own migrations create the rest.
 COPY --from=builder /src/docker/server/datastore-iam-roles.xml /etc/datastore-server/users.d/
 COPY --from=builder /src/docker/server/entrypoint.sh /entrypoint.sh
 
@@ -222,7 +222,7 @@ RUN datastore-local -q 'SELECT version()' \
     && test "$(datastore-extract-from-config --config-file /etc/datastore-server/config.xml --key user_directories.iam.issuer)" = https://hanzo.id
 
 # Start the server once on the image's own configuration. Every config.d and users.d file has to
-# load, the IAM user directory has to be active with both bootstrap roles present, and a native
+# load, the IAM user directory has to be active with its bootstrap roles present, and a native
 # login with something that is not a token has to be refused as an authentication failure (it is,
 # before any key is fetched, so this needs no network). The server's data and logs are removed
 # before the layer is committed, so the image carries none.
@@ -230,7 +230,7 @@ RUN datastore-server --config-file=/etc/datastore-server/config.xml > /tmp/smoke
     for i in $(seq 1 60); do datastore-client -q 'SELECT 1' > /dev/null 2>&1 && break; sleep 1; done; \
     ok=1; \
     test "$(datastore-client -q "SELECT type FROM system.user_directories WHERE type = 'iam'")" = iam || ok=0; \
-    test "$(datastore-client -q "SELECT arraySort(groupArray(name)) FROM system.roles WHERE name IN ('schema', 'superadmin')")" = "['schema','superadmin']" || ok=0; \
+    test "$(datastore-client -q "SELECT arraySort(groupArray(name)) FROM system.roles WHERE name IN ('platform', 'schema', 'superadmin')")" = "['platform','schema','superadmin']" || ok=0; \
     if datastore-client --jwt not.a.token -q 'SELECT 1' 2> /tmp/smoke.jwt; then ok=0; fi; \
     grep -q AUTHENTICATION_FAILED /tmp/smoke.jwt || ok=0; \
     kill "$server"; wait "$server"; \

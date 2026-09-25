@@ -1,20 +1,28 @@
 <clickhouse>
     <!--
-      The two roles of the Hanzo IAM directory (datastore-iam.xml) that must exist before any
-      SQL runs, declared here because nothing without them could create them.
+      The roles of the Hanzo IAM directory (datastore-iam.xml) that must exist before any SQL
+      runs, declared here because nothing without them could create them.
 
       superadmin  platform authority: a person whose home org is admin, in a token signed with
                   the admin org's key. Everything, including granting.
 
       schema      what a schema's owning service needs to run its own migrations, as its own IAM
                   application, with no person and no password: DDL on the event plane and the
-                  attic beside it, the event plane's row policies, the four event-plane roles
-                  by name, and SELECT and INSERT on event.* with grant option so it can give those
-                  roles their rights. It cannot grant anything outside the event database, and
-                  it creates no role but the four it owns.
+                  attic beside it, the event plane's row policies, the five event-plane roles by
+                  name, and SELECT and INSERT on event.* with grant option so it can give those
+                  roles their rights. It cannot grant anything outside the event database, and it
+                  creates no role but the five it owns. The migration runner's own ledger and lock
+                  (hanzo.migration, hanzo.migration_lock_*, cloud datastore.Migrate) are the only
+                  tables it may touch outside the event plane.
 
-      The event-plane roles themselves (tenant, reader, writer, sink), their grants and their
-      row policies are the schema's, and hanzoai/o11y migration 0005 creates them.
+      platform    the cloud host (hanzo-cloud): the hanzo database it creates and owns (usage
+                  ledgers, rollups, risk features, the audit mirror), including granting SELECT on
+                  its own tables and writing their row policies, so it confines its own
+                  org-keyed tables the way schema confines the event plane. Its reads of the
+                  event plane are observer's, a role of the plane.
+
+      The event-plane roles themselves (tenant, reader, writer, sink, observer), their grants and
+      their row policies are the schema's, and hanzoai/o11y migration 0005 creates them.
     -->
     <roles>
         <superadmin>
@@ -33,7 +41,10 @@
                 <query>GRANT CREATE ROLE ON reader</query>
                 <query>GRANT CREATE ROLE ON writer</query>
                 <query>GRANT CREATE ROLE ON sink</query>
+                <query>GRANT CREATE ROLE ON observer</query>
                 <query>GRANT SHOW ROLES ON *.*</query>
+                <query>GRANT CREATE TABLE, SELECT, INSERT ON hanzo.migration</query>
+                <query>GRANT CREATE TABLE, DROP TABLE, ALTER MODIFY COMMENT ON hanzo.migration_lock_*</query>
                 <query>GRANT SELECT ON system.tables</query>
                 <query>GRANT SELECT ON system.columns</query>
                 <query>GRANT SELECT ON system.parts</query>
@@ -41,5 +52,17 @@
                 <query>GRANT SELECT ON system.row_policies</query>
             </grants>
         </schema>
+
+        <platform>
+            <grants>
+                <query>GRANT CREATE DATABASE, CREATE TABLE, CREATE VIEW, ALTER, DROP TABLE, DROP VIEW, TRUNCATE, OPTIMIZE, SHOW ON hanzo.*</query>
+                <query>GRANT SELECT ON hanzo.* WITH GRANT OPTION</query>
+                <query>GRANT INSERT ON hanzo.*</query>
+                <query>GRANT CREATE ROW POLICY, ALTER ROW POLICY, DROP ROW POLICY, SHOW ROW POLICIES ON hanzo.*</query>
+                <query>GRANT SELECT ON system.tables</query>
+                <query>GRANT SELECT ON system.columns</query>
+                <query>GRANT SELECT ON system.disks</query>
+            </grants>
+        </platform>
     </roles>
 </clickhouse>

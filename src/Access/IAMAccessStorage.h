@@ -32,7 +32,7 @@ class AccessControl;
 ///             <roles><tenant/></roles>                     <!-- granted to every identity -->
 ///             <rules>
 ///                 <!-- a program: a token IAM signed `type: application`, issued to this application (azp) -->
-///                 <rule><application>hanzo-cloud</application><role>sink</role></rule>
+///                 <rule><application>hanzo-event</application><role>sink</role></rule>
 ///                 <!-- a person: not a program, and a member of at least one org -->
 ///                 <rule><person/><role>reader</role></rule>
 ///                 <!-- SuperAdmin: a person whose home org is admin, signed with superadmin_kid -->

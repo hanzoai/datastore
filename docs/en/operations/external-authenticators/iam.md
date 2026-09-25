@@ -75,9 +75,9 @@ shows each caller its own organization's rows, and a caller without an organizat
 SQL objects; the directory only decides which roles a token holds. A role a rule names that does not
 exist is not granted (and is logged). Two tokens of one subject never share authorization: roles and
 organization belong to the session, not the user, a named HTTP session (`session_id`) opened by one
-token refuses a token carrying other roles or another organization, query cache entries are readable
-only in the organization that wrote them, and asynchronous inserts are batched and flushed per session
-authorization.
+token refuses a token carrying other roles or another organization, a query cache entry is readable
+only under the roles and organization that wrote it (shared entries included), and asynchronous inserts
+are batched and flushed per session authorization. `SET ROLE` cannot drop a role the token grants.
 
 ## Configuration {#configuration}
 
@@ -97,10 +97,15 @@ One section in `config.d`. Nothing in it is secret.
             </roles>
 
             <rules>
-                <!-- A program: a client_credentials token (type = "application") issued to this application (azp). -->
+                <!-- A program: a client_credentials or workload token (type = "application")
+                     issued to this application (azp). -->
                 <rule>
-                    <application>hanzo-cloud</application>
+                    <application>hanzo-event</application>
                     <role>sink</role>
+                </rule>
+                <rule>
+                    <application>hanzo-event</application>
+                    <role>observer</role>
                 </rule>
                 <!-- A person: not a program, and a member of at least one org. -->
                 <rule>
@@ -128,19 +133,36 @@ One section in `config.d`. Nothing in it is secret.
 
 The Hanzo image ships this section as `/etc/datastore-server/config.d/datastore-iam.xml`
 (`docker/server/datastore-iam.xml`). A binary without the IAM directory refuses to start on it, so it
-ships only with one that has it.
+ships only with one that has it. Its rules name the client ids IAM provisions for the platform's
+processes (`<org>-<app>`, hanzoai/universe `charts/app/values/hanzo/iam-provision.yaml`):
+
+| Application | Process | Roles |
+|---|---|---|
+| `hanzo-event` | the event app | `sink`, `observer` |
+| `hanzo-o11y` | the telemetry plane, owner of the event schema | `writer`, `observer`, `schema` |
+| `hanzo-cloud` | the rest of the cloud host | `platform`, `observer` |
+| any person | | `reader` |
+| SuperAdmin | | `superadmin` |
+
+Every identity also holds `tenant`. The gtests and the integration test load this file itself, not a
+copy of it.
 
 ## Roles and row policies for Hanzo {#hanzo}
 
-Two roles ship with the image as users-config roles (`docker/server/datastore-iam-roles.xml`, installed
+Three roles ship with the image as users-config roles (`docker/server/datastore-iam-roles.xml`, installed
 in `users.d`), because something has to exist before the first migration can run:
 
 - `superadmin`: `GRANT ALL ON *.* WITH GRANT OPTION`.
 - `schema`: what a schema's owning service needs to run its own migrations as its own IAM application,
   with no person, no SuperAdmin and no password. DDL and row policies on `event.*` and `attic.*`, `SELECT`
   and `INSERT` on `event.*` with grant option (so it can give the event-plane roles their rights and
-  nothing outside `event`), `CREATE ROLE` on exactly `tenant`, `reader`, `writer` and `sink`, and reads of
-  the `system` tables its guards query.
+  nothing outside `event`), `CREATE ROLE` on exactly `tenant`, `reader`, `writer`, `sink` and `observer`,
+  the migration runner's ledger and lock (`hanzo.migration`: create, read, append; `hanzo.migration_lock_*`:
+  create, re-comment, drop), and reads of the `system` tables its guards query.
+- `platform`: the cloud host's own `hanzo` database (usage ledgers, rollups, risk features, the audit
+  mirror): DDL, `SELECT` with grant option, `INSERT`, and row policies there, so the host confines its
+  own org-keyed tables the way `schema` confines the event plane; reads of `system.tables`,
+  `system.columns` and `system.disks`. Nothing in `event`: its reads there are `observer`'s.
 
 The event plane's own roles and policies are `hanzoai/o11y` `deploy/datastore/migrations/0005_iam_roles.sql`,
 run by the o11y application under `schema`:
@@ -150,20 +172,44 @@ CREATE ROLE IF NOT EXISTS tenant;
 CREATE ROLE IF NOT EXISTS reader;
 CREATE ROLE IF NOT EXISTS writer;
 CREATE ROLE IF NOT EXISTS sink;
+CREATE ROLE IF NOT EXISTS observer;
 
 GRANT SELECT ON event.* TO reader;
 GRANT INSERT ON event.* TO writer;
+REVOKE INSERT ON event.fact FROM writer;
 GRANT INSERT ON event.fact TO sink;
+GRANT SELECT ON event.* TO observer;
 
 CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant;
 CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin;
 CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema;
+CREATE ROW POLICY OR REPLACE observer ON event.* USING 1 AS PERMISSIVE TO observer;
 ```
 
 The confinement is on `tenant`, the role every identity holds, so a role granted `SELECT` later is
-confined without anyone extending the policy. `schema` sees every row of its own plane, because a
-migration that backfills would otherwise read none and copy nothing. Row policies filter reads only;
-`sink` and `writer` are the platform's ingest and insert rows for every organization.
+confined without anyone extending the policy. Permissive policies are OR-ed: `schema` sees every row of
+its own plane, because a migration that backfills would otherwise read none and copy nothing, and
+`observer` sees every row because its reads span organizations by design (fleet views) or are made for a
+caller whose token cannot speak for the organization (an API key, a background job); those reads bind
+the organization themselves. Row policies filter reads only; `sink` and `writer` are the platform's
+ingest and insert rows for every organization, `sink` alone into `event.fact`.
+
+### The host's own tables {#hanzo-tables}
+
+Cloud reads some tables of its `hanzo` database AS a person's organization (the person's own token,
+exchanged for the `datastore` audience), so the row policy confines those reads whatever their SQL
+says. The host declares that confinement itself, as `platform`, for each org-keyed table it reads that
+way, with the table's own organization column. Table-level policies, never `ON hanzo.*` for `tenant`:
+`hanzo` also holds tables without an organization column (the migration ledger), and a database-level
+`tenant` policy would fail every read of them.
+
+```sql
+GRANT SELECT ON hanzo.cloud_usage TO reader;
+CREATE ROW POLICY OR REPLACE tenant ON hanzo.cloud_usage USING organization = currentOrg() AS PERMISSIVE TO tenant;
+GRANT SELECT ON hanzo.account_usage TO reader;
+CREATE ROW POLICY OR REPLACE tenant ON hanzo.account_usage USING org = currentOrg() AS PERMISSIVE TO tenant;
+CREATE ROW POLICY OR REPLACE platform ON hanzo.* USING 1 AS PERMISSIVE TO platform;
+```
 
 ## Limits {#limits}
 
@@ -172,3 +218,9 @@ migration that backfills would otherwise read none and copy nothing. Row policie
 - A view created by an IAM user with `SQL SECURITY DEFINER` gets a definer with no roles; create views
   with `SQL SECURITY INVOKER` or name a stored definer.
 - The ephemeral users stay in memory until restart (one small entry per distinct `sub`).
+- A schema's owner is trusted with its plane: `schema` may write any `event` table (a migration backfills)
+  and rewrite the plane's row policies, and `platform` the same for `hanzo`. Confinement protects
+  tenants from each other and from a read that forgot its predicate, not from the plane's owner.
+- A login that is not an IAM token (a `users.xml` user with a password) holds none of these roles, and
+  with `access_control_improvements.users_without_row_policies_can_read_rows` at its default it is not
+  confined by them either. Remove such users once every caller presents a token.
