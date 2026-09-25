@@ -518,6 +518,7 @@ QueryResultCache::Key::Key(
     const String & query_id_,
     std::optional<UUID> user_id_,
     const std::vector<UUID> & current_user_roles_,
+    const std::vector<UUID> & external_roles_,
     const String & org_,
     bool is_shared_,
     std::chrono::time_point<std::chrono::system_clock> created_at_,
@@ -527,6 +528,7 @@ QueryResultCache::Key::Key(
     : header(header_)
     , user_id(user_id_)
     , current_user_roles(current_user_roles_)
+    , external_roles(external_roles_)
     , org(org_)
     , is_shared(is_shared_)
     , created_at(created_at_)
@@ -550,6 +552,7 @@ QueryResultCache::Key::Key(
     const String & query_id_,
     std::optional<UUID> user_id_,
     const std::vector<UUID> & current_user_roles_,
+    const std::vector<UUID> & external_roles_,
     const String & org_,
     bool is_subquery_)
     : QueryResultCache::Key(
@@ -560,6 +563,7 @@ QueryResultCache::Key::Key(
             query_id_,
             user_id_,
             current_user_roles_,
+            external_roles_,
             org_,
             false,
             std::chrono::system_clock::from_time_t(1),
@@ -844,7 +848,8 @@ QueryResultCacheReader::QueryResultCacheReader(Cache & cache_, const Cache::Key 
 
     const bool is_same_user_id = ((!entry_key.user_id.has_value() && !key.user_id.has_value()) || (entry_key.user_id.has_value() && key.user_id.has_value() && *entry_key.user_id == *key.user_id));
     const bool is_same_current_user_roles = (entry_key.current_user_roles == key.current_user_roles);
-    if (entry_key.org != key.org || (!entry_key.is_shared && (!is_same_user_id || !is_same_current_user_roles)))
+    const bool is_same_session_authorization = (entry_key.external_roles == key.external_roles && entry_key.org == key.org);
+    if (!is_same_session_authorization || (!entry_key.is_shared && (!is_same_user_id || !is_same_current_user_roles)))
     {
         LOG_TRACE(logger, "Inaccessible query result found for query {}", doubleQuoteString(key.query_string));
         return;
