@@ -227,6 +227,22 @@ def test_platform_owns_the_hanzo_database(started_cluster):
         assert "ACCESS_DENIED" in denied("SELECT count() FROM hanzo.cloud_usage", other)
 
 
+def test_a_view_an_identity_defines_holds_no_authority_of_its_own(started_cluster):
+    # The token's roles are the session's. A materialized view defined under them gets a stored
+    # definer, `<sub>:definer`, with none of them, so it cannot carry the session's authority past
+    # the session: an insert into its source is refused instead.
+    host = program("hanzo-cloud")
+    ok("CREATE TABLE hanzo.definer_source (organization String, tokens UInt32) ENGINE = MergeTree ORDER BY organization", host)
+    ok("CREATE TABLE hanzo.definer_target (organization String, tokens UInt64) ENGINE = SummingMergeTree ORDER BY organization", host)
+    ok("CREATE MATERIALIZED VIEW hanzo.definer_mv TO hanzo.definer_target AS SELECT organization, toUInt64(tokens) AS tokens FROM hanzo.definer_source", host)
+    assert "admin/hanzo-cloud:definer" in ok("SHOW CREATE TABLE hanzo.definer_mv", host)
+    assert "ACCESS_DENIED" in denied("INSERT INTO hanzo.definer_source VALUES ('acme', 1)", host)
+    ok("DROP TABLE hanzo.definer_mv", host)
+    ok("INSERT INTO hanzo.definer_source VALUES ('acme', 1)", host)
+    ok("DROP TABLE hanzo.definer_source", host)
+    ok("DROP TABLE hanzo.definer_target", host)
+
+
 def test_schema_role_is_scoped_to_its_database(started_cluster):
     schema = program("hanzo-o11y")
     # Its own plane, every row: a migration that backfills must see them all.

@@ -215,8 +215,12 @@ CREATE ROW POLICY OR REPLACE platform ON hanzo.* USING 1 AS PERMISSIVE TO platfo
 
 - A distributed query reaches other replicas as the initiating user; IAM users exist only on the replica
   that verified the token, so such queries fail rather than run unconfined.
-- A view created by an IAM user with `SQL SECURITY DEFINER` gets a definer with no roles; create views
-  with `SQL SECURITY INVOKER` or name a stored definer.
+- An IAM identity's roles belong to its session, so a view it defines with `SQL SECURITY DEFINER` runs as
+  `<sub>:definer`, a stored user that cannot log in and holds no roles: reading such a view, or inserting
+  into the source of such a materialized view, is refused. That is the default for a materialized view
+  (`default_materialized_view_sql_security`), so an IAM identity must not create one without naming a
+  stored definer that holds the view's rights. Materialized views that already exist keep the definer
+  that created them; re-point them to a stored definer before removing that user.
 - The ephemeral users stay in memory until restart (one small entry per distinct `sub`).
 - A schema's owner is trusted with its plane: `schema` may write any `event` table (a migration backfills)
   and rewrite the plane's row policies, and `platform` the same for `hanzo`. Confinement protects
