@@ -182,11 +182,20 @@ in `users.d`), because something has to exist before the first migration can run
   nothing outside `event`; `grantees` limit whom to `reader`, `writer` and `sink`), `CREATE ROLE` on
   exactly `tenant`, `reader`, `writer` and `sink`, and reads of the `system` tables its guards query. The
   migration runner keeps its ledger and lock in the schema's own database (`event.migration`,
-  `event.migration_lock_*`), so they need nothing more.
+  `event.migration_lock_*`), so they need nothing more. No `CREATE DICTIONARY`: a dictionary's source
+  logs in as a user it names itself (by default the loopback `default`), so a dictionary in `event` would
+  read outside it.
 - `platform`: the cloud host's own `hanzo` database (usage ledgers, rollups, risk features, the audit
   mirror): DDL, `SELECT` with grant option, `INSERT`, and row policies there, so the host confines its
   own org-keyed tables the way `schema` confines the event plane; reads of `system.tables`,
   `system.columns` and `system.disks`. Nothing in `event`.
+
+Both create tables only with the engines their migrations use: `MergeTree`, `ReplacingMergeTree`,
+`AggregatingMergeTree`, `SummingMergeTree` and `Null` (`GRANT TABLE ENGINE ON <engine>`). The image's
+`datastore-iam.xml` sets `access_control_improvements.table_engines_require_grant` to `true`; without it
+every engine that does not read an external source is every creator's, including `Merge`, `Buffer`,
+`Alias` and the `Replicated*` engines. A `users.xml` user without `<grants>`, and anyone holding `ALL`,
+keeps every engine; a SQL-created user that creates tables needs `GRANT TABLE ENGINE ON <engine>`.
 
 The event plane's own roles and policies are `hanzoai/o11y` `deploy/datastore/migrations/0005_iam_roles.sql`,
 run by the o11y application under `schema`:
@@ -245,6 +254,9 @@ GRANT SELECT ON hanzo.account_usage TO reader;
   stored definer that holds the view's rights. Materialized views that already exist keep the definer
   that created them; re-point them to a stored definer before removing that user.
 - The ephemeral users stay in memory until restart (one small entry per distinct `sub`).
+- A table's `SETTINGS disk = disk(type = web | s3 | ...)` defines a disk that no grant governs, so any
+  role that may create a table (`schema`, `platform`) can make the server fetch from a URL it chooses.
+  `remote_url_allow_hosts` bounds where; the image does not set it.
 - A schema's owner is trusted with its plane: `schema` may write any `event` table (a migration backfills),
   rewrite the plane's row policies (whom a policy applies to is not limited), and grant `reader`, `writer`
   and `sink` anything on `event`; `platform` the same for `hanzo`. Confinement protects tenants from each

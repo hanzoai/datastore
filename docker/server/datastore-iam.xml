@@ -33,6 +33,15 @@
       Ships only in images whose binary knows the `iam` directory type: an older
       binary refuses to start on an unknown user directory.
     -->
+    <!-- A table engine needs a grant. An engine that reads another database or another server
+         (Distributed, Merge, Buffer, URL, a database engine) is otherwise every creator's, and the
+         IAM roles hold only the engines their migrations use. A users.xml user without <grants>,
+         and anyone holding ALL, keeps every engine; a SQL user that creates tables needs
+         GRANT TABLE ENGINE ON <engine>. -->
+    <access_control_improvements>
+        <table_engines_require_grant>true</table_engines_require_grant>
+    </access_control_improvements>
+
     <user_directories>
         <iam>
             <issuer>https://hanzo.id</issuer>

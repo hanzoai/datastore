@@ -277,6 +277,40 @@ def test_schema_role_is_scoped_to_its_database(started_cluster):
     assert "ACCESS_DENIED" in denied("GRANT SELECT ON system.* TO reader", schema)
 
 
+def test_no_object_reaches_past_its_database(started_cluster):
+    # A dictionary's source logs in as a user of its own choosing (by default the loopback `default`),
+    # and Distributed, Merge, Buffer, URL and the database engines read another database or server.
+    # Neither the schema's owner nor the host may create one: no CREATE DICTIONARY, and table engines
+    # need a grant (datastore-iam.xml), of which they hold only the MergeTree family and Null.
+    host = program("hanzo-cloud")
+    ok("CREATE TABLE IF NOT EXISTS hanzo.cloud_usage (organization String, tokens UInt32) ENGINE = MergeTree ORDER BY organization", host)
+    for bearer, own, other, table in [
+        (program("hanzo-o11y"), "event", "hanzo", "cloud_usage"),
+        (host, "hanzo", "event", "fact"),
+    ]:
+        for sql in [
+            f"CREATE DICTIONARY {own}.reach (k String, v String) PRIMARY KEY k SOURCE(DATASTORE(DB '{other}' TABLE '{table}')) LAYOUT(COMPLEX_KEY_HASHED()) LIFETIME(0)",
+            f"CREATE DICTIONARY {own}.reach (k String, v String) PRIMARY KEY k SOURCE(HTTP(URL 'http://localhost:8123/' FORMAT 'TabSeparated')) LAYOUT(COMPLEX_KEY_HASHED()) LIFETIME(0)",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = Distributed('default', '{other}', '{table}')",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = Merge('{other}', '.*')",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = Buffer('{other}', '{table}', 1, 10, 100, 10000, 1000000, 10000000, 100000000)",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = URL('http://localhost:8123/', 'TabSeparated')",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = PostgreSQL('localhost:9005', '{other}', '{table}', 'default', '')",
+            f"CREATE TABLE {own}.reach (k String) ENGINE = Memory",
+            f"CREATE TABLE {own}.reach AS remote('localhost', '{other}', '{table}')",
+            f"CREATE DATABASE IF NOT EXISTS {own} ENGINE = MySQL('localhost:9004', '{other}', 'default', '')",
+        ]:
+            assert "ACCESS_DENIED" in denied(sql, bearer), sql
+        assert ok(f"SELECT count() FROM system.tables WHERE database = '{own}' AND name = 'reach'", bearer) == "0\n"
+    # What the migrations and the runners create is still theirs.
+    schema = program("hanzo-o11y")
+    for engine in ["MergeTree", "ReplacingMergeTree", "AggregatingMergeTree", "SummingMergeTree"]:
+        ok(f"CREATE TABLE event.engine_{engine} (org LowCardinality(String), v UInt64) ENGINE = {engine} ORDER BY org", schema)
+        ok(f"DROP TABLE event.engine_{engine}", schema)
+    ok("CREATE TABLE event.engine_null (held UInt8) ENGINE = Null", schema)
+    ok("DROP TABLE event.engine_null", schema)
+
+
 def test_schema_keeps_the_migration_ledger(started_cluster):
     # What cloud's datastore.Migrate runs, as the o11y application, in the schema's own database: the
     # ledger (org-first, like every table of the plane), then one lock generation held, renewed and
