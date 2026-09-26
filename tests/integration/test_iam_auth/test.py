@@ -329,13 +329,11 @@ def test_migration_in_one_session_grants_to_the_roles_it_creates(started_cluster
     superadmin = person("admin/z", "admin", kid="cert-admin")
     ok("DROP ROLE IF EXISTS reader, writer, sink", superadmin)
     native(";\n".join(MIGRATION), program("hanzo-o11y"))
-    grants = ok("SHOW GRANTS FOR reader, writer, sink FORMAT TSV", superadmin)
-    assert grants == (
-        "GRANT SELECT ON event.* TO reader\n"
-        "GRANT INSERT ON event.* TO writer\n"
-        "REVOKE INSERT ON event.fact FROM writer\n"
-        "GRANT INSERT ON event.fact TO sink\n"
-    ), grants
+    assert ok("SHOW GRANTS FOR reader FORMAT TSV", superadmin) == "GRANT SELECT ON event.* TO reader\n"
+    assert ok("SHOW GRANTS FOR writer FORMAT TSV", superadmin) == (
+        "GRANT INSERT ON event.* TO writer\nREVOKE INSERT ON event.fact FROM writer\n"
+    )
+    assert ok("SHOW GRANTS FOR sink FORMAT TSV", superadmin) == "GRANT INSERT ON event.fact TO sink\n"
     assert ok("SELECT count() FROM event.fact", person("acme/alice", "acme")) == "2\n"
 
 
