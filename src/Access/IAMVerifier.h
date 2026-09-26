@@ -41,6 +41,31 @@ struct IAMIdentity
     time_t expires_at = 0;
 };
 
+/// The identities one directory rule names (IAMAccessStorage, <rules>), and the role they get.
+struct IAMRule
+{
+    enum class Kind : uint8_t
+    {
+        APPLICATION, /// a program whose token IAM minted for the application row `application`
+        PERSON,      /// a person (IAMIdentity::person)
+        SUPERADMIN,  /// SuperAdmin (IAMIdentity::superadmin)
+    };
+
+    Kind kind = Kind::PERSON;
+    /// APPLICATION: the IAM application row, `<owner>/<name>` (e.g. `admin/hanzo-event`). A program
+    /// matches when its `sub` is that row (IAM signs a machine token's `sub` as the row's id) and its
+    /// `azp` is the row's `<name>` (HIP-0111: a client id is its row's name). The row is owner-scoped:
+    /// only the platform creates rows in the reserved `admin` org, while a client id is first-come
+    /// across every org, so a client id alone is anybody's to register.
+    String application;
+    String role;
+
+    /// Whether `row` has the `<owner>/<name>` shape an APPLICATION rule names.
+    static bool isApplicationRow(const String & row);
+
+    bool matches(const IAMIdentity & identity) const;
+};
+
 /// Verifies Hanzo IAM access tokens (compact JWS) against the issuer's published keys.
 ///
 /// Keys come from the issuer's OIDC discovery document (`<issuer>/.well-known/openid-configuration`

@@ -69,7 +69,7 @@ protected:
         access_control = std::make_unique<AccessControl>();
         access_control->addMemoryStorage("memory", false);
         memory = access_control->getStorages().front();
-        for (const auto * name : {"tenant", "sink", "writer", "observer", "schema", "platform", "reader", "superadmin"})
+        for (const auto * name : {"tenant", "sink", "writer", "schema", "platform", "reader", "superadmin", "outsider"})
         {
             auto role = std::make_shared<Role>();
             role->setName(name);
@@ -106,17 +106,26 @@ protected:
             signing_key);
     }
 
-    /// A client_credentials token of `application`, whose application row belongs to `app_org`.
+    /// A client_credentials token of the client `application`, as IAM mints it for the platform row
+    /// admin/<application> (`sub`), an application serving the org `app_org` (`owner`).
     static String program(const TestKey & signing_key, const String & application, const String & app_org)
+    {
+        return programOfRow(signing_key, "admin/" + application, application, app_org);
+    }
+
+    /// A client_credentials token of the application row `row` (`sub`), held by the client `client` (`azp`).
+    static String programOfRow(const TestKey & signing_key, const String & row, const String & client, const String & app_org)
     {
         return sign(
             claims(signing_key, {"orgs"})
-                .set_subject("admin/" + application)
+                .set_subject(row)
                 .set_payload_claim("owner", jwt::claim(app_org))
-                .set_payload_claim("azp", jwt::claim(application))
+                .set_payload_claim("azp", jwt::claim(client))
                 .set_payload_claim("type", jwt::claim(String("application"))),
             signing_key);
     }
+
+    RolesOrUsersSet granteesOf(const AuthResult & result) const { return access_control->read<User>(result.user_id)->grantees; }
 
     std::unique_ptr<TestKey> hanzo_key;
     std::unique_ptr<TestKey> admin_key;
@@ -160,18 +169,18 @@ TEST_F(IAMAccessStorageTest, OwnerDecidesNothing)
     EXPECT_EQ(authenticate(person(*hanzo_key, "acme/alice", {"acme"}, "zoo")).org, "acme");
 }
 
-TEST_F(IAMAccessStorageTest, ProgramIsMappedByTheApplicationItWasIssuedTo)
+TEST_F(IAMAccessStorageTest, ProgramIsMappedByTheApplicationRowItWasMintedFor)
 {
-    /// The event app: the only identity that inserts into event.fact.
+    /// The event app: the only identity that inserts into event.fact, and it reads nothing.
     const auto event = authenticate(program(*hanzo_key, "hanzo-event", "hanzo"));
-    EXPECT_EQ(event.roles, rolesNamed({"tenant", "sink", "observer"}));
+    EXPECT_EQ(event.roles, rolesNamed({"tenant", "sink"}));
     EXPECT_EQ(event.org, "");  /// no membership granted: a program's `owner` is not its org
 
     /// The telemetry plane, which also runs its own schema's migrations.
-    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo")).roles, rolesNamed({"tenant", "writer", "observer", "schema"}));
+    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo")).roles, rolesNamed({"tenant", "writer", "schema"}));
 
-    /// The cloud host: its own hanzo database, and reads of the event plane. Never the sink.
-    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-cloud", "hanzo")).roles, rolesNamed({"tenant", "platform", "observer"}));
+    /// The cloud host: its own hanzo database. Never the sink, and no read of the event plane.
+    EXPECT_EQ(authenticate(program(*hanzo_key, "hanzo-cloud", "hanzo")).roles, rolesNamed({"tenant", "platform"}));
 
     /// An application no rule names gets only the baseline.
     EXPECT_EQ(authenticate(program(*hanzo_key, "acme-crm", "acme")).roles, rolesNamed({"tenant"}));
@@ -192,6 +201,68 @@ TEST_F(IAMAccessStorageTest, ProgramIsMappedByTheApplicationItWasIssuedTo)
             .set_payload_claim("type", jwt::claim(String("program"))),
         *hanzo_key);
     EXPECT_EQ(authenticate(almost).roles, rolesNamed({"tenant"}));
+}
+
+TEST_F(IAMAccessStorageTest, ClientIdAloneIsNobody)
+{
+    /// A tenant registers the client id `hanzo-event` in its own org before the platform does, and mints
+    /// a client_credentials token for the datastore. IAM signs its own row, evilcorp/hanzo-event, as
+    /// `sub`: whatever the client id, the membership or the key, that is a tenant's program.
+    const auto squatter = sign(
+        claims(*hanzo_key, {"orgs"})
+            .set_subject("evilcorp/hanzo-event")
+            .set_payload_claim("owner", jwt::claim(String("evilcorp")))
+            .set_payload_claim("azp", jwt::claim(String("hanzo-event")))
+            .set_payload_claim("type", jwt::claim(String("application")))
+            .set_payload_claim("orgs", memberships({"evilcorp"})),
+        *hanzo_key);
+    const auto result = authenticate(squatter);
+    EXPECT_EQ(result.roles, rolesNamed({"tenant"}));
+    EXPECT_EQ(result.org, "evilcorp");
+    for (const auto * application : {"hanzo-o11y", "hanzo-cloud"})
+        EXPECT_EQ(authenticate(programOfRow(*hanzo_key, String("evilcorp/") + application, application, "evilcorp")).roles, rolesNamed({"tenant"}));
+
+    /// The platform's row, held by another client (a delegated or exchanged token), is not that program.
+    EXPECT_EQ(authenticate(programOfRow(*hanzo_key, "admin/hanzo-event", "hanzo-sandbox", "hanzo")).roles, rolesNamed({"tenant"}));
+}
+
+TEST_F(IAMAccessStorageTest, GrantsReachOnlyThePlanesRoles)
+{
+    /// A schema's owner holds a grant option on its plane. What it may name in a GRANT is the configured
+    /// set, never a user of another directory or another role.
+    const auto o11y = authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo"));
+    const auto grantees = granteesOf(o11y);
+    EXPECT_FALSE(grantees.all);
+    for (const auto * name : {"reader", "writer", "sink"})
+        EXPECT_TRUE(grantees.match(roles.at(name))) << name;
+    for (const auto * name : {"tenant", "schema", "platform", "superadmin", "outsider"})
+        EXPECT_FALSE(grantees.match(roles.at(name))) << name;
+    auto legacy = std::make_shared<User>();
+    legacy->setName("legacy");
+    EXPECT_FALSE(grantees.match(memory->insert(legacy)));
+
+    /// So does the host, and so does a person.
+    EXPECT_EQ(granteesOf(authenticate(program(*hanzo_key, "hanzo-cloud", "hanzo"))), grantees);
+    EXPECT_EQ(granteesOf(authenticate(person(*hanzo_key, "acme/alice", {"acme"}))), grantees);
+
+    /// SuperAdmin's grants may name anyone. One subject's grantees follow its latest token.
+    EXPECT_EQ(granteesOf(authenticate(person(*admin_key, "admin/z", {"admin"}, "admin"))), RolesOrUsersSet::AllTag{});
+    EXPECT_EQ(granteesOf(authenticate(person(*hanzo_key, "admin/z", {"admin"}, "admin"))), grantees);
+    EXPECT_EQ(granteesOf(authenticate(person(*admin_key, "admin/z", {"admin"}, "admin"))), RolesOrUsersSet::AllTag{});
+
+    /// A configured role that does not exist is left out, never matched by accident.
+    access_control->remove(roles.at("sink"));
+    const auto before = authenticate(program(*hanzo_key, "hanzo-o11y", "hanzo"));
+    EXPECT_FALSE(granteesOf(before).match(roles.at("sink")));
+
+    /// The schema's migration creates the role and grants to it in the one session it logged in with:
+    /// the role is a grantee of that login from the moment it exists. SuperAdmin's stay everyone.
+    auto sink = std::make_shared<Role>();
+    sink->setName("sink");
+    const auto created = access_control->insert(sink);
+    EXPECT_TRUE(granteesOf(before).match(created));
+    EXPECT_FALSE(granteesOf(before).match(roles.at("outsider")));
+    EXPECT_EQ(granteesOf(authenticate(person(*admin_key, "admin/z", {"admin"}, "admin"))), RolesOrUsersSet::AllTag{});
 }
 
 TEST_F(IAMAccessStorageTest, SuperAdminIsHomeOrgAdminUnderTheAdminKey)
@@ -293,6 +364,10 @@ TEST_F(IAMAccessStorageTest, RejectsAmbiguousRules)
              "<rule><person/></rule>",
              "<rule><role>x</role></rule>",
              "<rule><application></application><role>x</role></rule>",
+             "<rule><application>hanzo-event</application><role>x</role></rule>",  /// a client id is not a row
+             "<rule><application>admin/</application><role>x</role></rule>",
+             "<rule><application>/hanzo-event</application><role>x</role></rule>",
+             "<rule><application>admin/hanzo/event</application><role>x</role></rule>",
              "<rule><org>acme</org><role>x</role></rule>",
              "<grant><person/><role>x</role></grant>",
          })
@@ -325,6 +400,27 @@ TEST_F(IAMAccessStorageTest, DeploymentNamesTheHanzoContract)
     const auto common = params->getArray("roles");
     ASSERT_EQ(common->size(), 1u);
     EXPECT_EQ(common->getElement<String>(0), "tenant");
+
+    const auto grantees = params->getArray("grantees");
+    ASSERT_EQ(grantees->size(), 3u);
+    EXPECT_EQ(grantees->getElement<String>(0), "reader");
+    EXPECT_EQ(grantees->getElement<String>(1), "writer");
+    EXPECT_EQ(grantees->getElement<String>(2), "sink");
+
+    /// Every program rule names a row of the reserved admin org, which no tenant can create.
+    const auto rules = params->getArray("rules");
+    size_t programs = 0;
+    for (size_t i = 0; i < rules->size(); ++i)
+    {
+        const auto rule = rules->getObject(static_cast<unsigned>(i));
+        if (rule->has("application"))
+        {
+            ++programs;
+            EXPECT_TRUE(rule->getValue<String>("application").starts_with("admin/")) << rule->getValue<String>("application");
+            EXPECT_NE(rule->getValue<String>("role"), "superadmin");
+        }
+    }
+    EXPECT_EQ(programs, 4u);
 }
 
 TEST_F(IAMAccessStorageTest, DefaultsAreHanzoIAM)

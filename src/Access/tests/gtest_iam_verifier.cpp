@@ -338,6 +338,60 @@ TEST(IAMVerifierVectors, AgreeWithAuthz)
     }
 }
 
+TEST(IAMRules, ApplicationRuleNamesTheRowAndItsClient)
+{
+    const auto key = makeKey("cert-built-in", "RS256");
+    TestIssuer test_issuer;
+    test_issuer.keys = jwks({&key});
+    IAMVerifier::Params params;
+    params.issuer = issuer;
+    params.audience = audience;
+    IAMVerifier verifier(params, test_issuer.fetch());
+
+    const IAMRule sink{IAMRule::Kind::APPLICATION, "admin/hanzo-event", "sink"};
+
+    /// A machine token as IAM mints it: `sub` is the application row, `azp` its client id.
+    auto program = [&](const String & subject, const String & client, const String & type = "application")
+    {
+        return verifier.verify(sign(
+            claims(key, {"orgs"})
+                .set_subject(subject)
+                .set_payload_claim("azp", jwt::claim(client))
+                .set_payload_claim("type", jwt::claim(type)),
+            key));
+    };
+
+    /// The platform's row: the event app.
+    EXPECT_TRUE(sink.matches(program("admin/hanzo-event", "hanzo-event")));
+
+    /// A tenant that registered the client id `hanzo-event` first, under its own org: IAM signs its
+    /// row as `sub`, which is the tenant's, whatever the client id, the membership or the key.
+    auto squatter = sign(
+        claims(key, {"orgs"})
+            .set_subject("evilcorp/hanzo-event")
+            .set_payload_claim("owner", jwt::claim(String("evilcorp")))
+            .set_payload_claim("azp", jwt::claim(String("hanzo-event")))
+            .set_payload_claim("type", jwt::claim(String("application")))
+            .set_payload_claim("orgs", memberships({"evilcorp"})),
+        key);
+    EXPECT_FALSE(sink.matches(verifier.verify(squatter)));
+
+    /// The row's token held by another client (delegated or exchanged), a person whose `sub` spells
+    /// the row, and a `type` that is not IAM's word for a program.
+    EXPECT_FALSE(sink.matches(program("admin/hanzo-event", "hanzo-sandbox")));
+    EXPECT_FALSE(sink.matches(verifier.verify(sign(claims(key).set_subject("admin/hanzo-event")
+        .set_payload_claim("azp", jwt::claim(String("hanzo-event"))), key))));
+    EXPECT_FALSE(sink.matches(program("admin/hanzo-event", "hanzo-event", "program")));
+    /// Another row of the platform is another program.
+    EXPECT_FALSE(sink.matches(program("admin/hanzo-o11y", "hanzo-o11y")));
+
+    /// A rule names a row, `<owner>/<name>`, and never a bare client id.
+    EXPECT_TRUE(IAMRule::isApplicationRow("admin/hanzo-event"));
+    for (const auto * bad : {"hanzo-event", "", "/hanzo-event", "admin/", "admin/hanzo/event", "admin/hanzo\nevent"})
+        EXPECT_FALSE(IAMRule::isApplicationRow(bad)) << bad;
+    EXPECT_FALSE(IAMRule::isApplicationRow(String("admin/hanzo") + '\x01' + "event"));
+}
+
 namespace
 {
 

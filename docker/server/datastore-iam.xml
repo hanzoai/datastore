@@ -11,16 +11,22 @@
 
       Nothing here is secret: the keys are fetched from the issuer's public JWKS.
 
-      The applications are the client ids IAM provisions for the platform's processes
-      (hanzoai/universe charts/app/values/hanzo/iam-provision.yaml): hanzo-event is the event
-      app (the sink), hanzo-o11y the telemetry plane and the owner of its schema, and
-      hanzo-cloud the rest of the cloud host.
+      A program is matched by the IAM application ROW its token was minted for, `<owner>/<name>`,
+      which IAM signs as the token's `sub`, and by its client id `azp`, which is the row's name
+      (hanzoai/universe charts/app/values/hanzo/iam-provision.yaml converges each platform app as
+      the row admin/<org>-<app> with client id <org>-<app>). Rows of the reserved admin org are
+      the platform's alone. A client id by itself is first-come across every org, so it names
+      nothing: a tenant that registers its own `hanzo-event` gets `sub` evilcorp/hanzo-event and
+      matches no rule here. admin/hanzo-event is the event app (the sink), admin/hanzo-o11y the
+      telemetry plane and the owner of its schema, admin/hanzo-cloud the rest of the cloud host.
+
+      Nobody here reads the event plane across orgs. Each process reads as the org whose token it
+      holds, or not at all; a cross-org reader is a decision the platform owner has not made.
 
       superadmin, schema and platform are declared in users.d (datastore-iam-roles.xml) so they
-      exist before any SQL runs; tenant, reader, writer, sink and observer and the event plane's
-      row policies are created by the o11y schema migration 0005, run by the o11y application
-      under `schema`. A role named here that does not exist yet is not granted, and the server
-      logs a warning.
+      exist before any SQL runs; tenant, reader, writer and sink and the event plane's row policies
+      are created by the o11y schema migration 0005, run by the o11y application under `schema`. A
+      role named here that does not exist yet is not granted, and the server logs a warning.
 
       Documentation: docs/en/operations/external-authenticators/iam.md.
 
@@ -39,43 +45,41 @@
                 <tenant/>
             </roles>
 
-            <rules>
-                <!-- Programs: client_credentials and workload tokens, matched by the IAM application (azp). -->
+            <!-- The roles a GRANT made under an IAM identity may name: the three the event plane's
+                 migration gives rights to (schema's grant option exists for them), reader also being
+                 the role platform gives its own tables to. No user and no other role: a grant option
+                 cannot reach a password user or a role outside this set. SuperAdmin's grants may name
+                 anyone. -->
+            <grantees>
+                <reader/>
+                <writer/>
+                <sink/>
+            </grantees>
 
-                <!-- The event app inserts into event.fact and reads the plane as itself where no
-                     caller's token speaks for an org (an API key, a background job). -->
+            <rules>
+                <!-- Programs: client_credentials and workload tokens, matched by the application row
+                     they were minted for (sub) and held by its own client (azp). -->
+
+                <!-- The event app: INSERT on event.fact and nothing else. -->
                 <rule>
-                    <application>hanzo-event</application>
+                    <application>admin/hanzo-event</application>
                     <role>sink</role>
                 </rule>
-                <rule>
-                    <application>hanzo-event</application>
-                    <role>observer</role>
-                </rule>
 
-                <!-- The telemetry plane writes and serves its tables and runs its own migrations. -->
+                <!-- The telemetry plane writes its tables and runs its own migrations. -->
                 <rule>
-                    <application>hanzo-o11y</application>
+                    <application>admin/hanzo-o11y</application>
                     <role>writer</role>
                 </rule>
                 <rule>
-                    <application>hanzo-o11y</application>
-                    <role>observer</role>
-                </rule>
-                <rule>
-                    <application>hanzo-o11y</application>
+                    <application>admin/hanzo-o11y</application>
                     <role>schema</role>
                 </rule>
 
-                <!-- The cloud host owns the hanzo database and reads the event plane across orgs
-                     (fleet views, leaderboards, reads for callers no token speaks for). -->
+                <!-- The cloud host owns the hanzo database. -->
                 <rule>
-                    <application>hanzo-cloud</application>
+                    <application>admin/hanzo-cloud</application>
                     <role>platform</role>
-                </rule>
-                <rule>
-                    <application>hanzo-cloud</application>
-                    <role>observer</role>
                 </rule>
 
                 <!-- People: not a program, and a member of at least one org. -->

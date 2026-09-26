@@ -26,8 +26,10 @@ issuer's published keys, and the session's identity, roles and organization come
 - signature, with a key from the issuer's JWKS. The keys come from OIDC discovery
   (`<issuer>/.well-known/openid-configuration` → `jwks_uri`); the discovery document must name the same
   issuer, and `jwks_uri` must be `https` (plain `http` only when the issuer itself is `http`). The keys are
-  cached for an hour; a token naming an unknown `kid` triggers a refetch, at most once every 30 seconds.
-  If the issuer is unreachable, the keys already held stay in service.
+  cached for an hour; a token naming an unknown `kid` triggers a refetch, at most once every 30 seconds
+  after the previous attempt ended. While the set is refreshed, a key already held keeps verifying: one
+  login refreshes and the others do not wait on the issuer. If the issuer is unreachable, the keys
+  already held stay in service.
 - algorithm: `RS256`, `ES256` (P-256) or `EdDSA` (Ed25519). The key named by `kid` decides the one
   algorithm it verifies and the header must agree. `none`, `HS*` and everything else is refused.
   RSA keys under 2048 bits, keys marked for another `use`, and a `kid` published twice are ignored.
@@ -53,8 +55,9 @@ and this server's gtests both run (it is embedded from the `contrib/authz` submo
 - **`owner` decides nothing.** IAM stamps the org of the APPLICATION a token was minted through into
   it, so reading it would let a person choose their tenant, and reach SuperAdmin, by choosing an
   application.
-- **Program**: IAM signed `type: application` (a `client_credentials` or workload token). Its
-  organization is a membership IAM granted its application, if any; never its `owner`.
+- **Program**: IAM signed `type: application` (a `client_credentials` or workload token). Its `sub` is
+  the IAM application row it was minted for, `<owner>/<name>`, and its `azp` the client that holds it.
+  Its organization is a membership IAM granted its application, if any; never its `owner`.
 - **Person**: not a program, and a member of at least one org (`!authz.Claims.Machine`).
 - **SuperAdmin**: a person whose home org is exactly `admin`, in a token signed with the admin org's own
   key (`superadmin_kid`, default `cert-admin`). Never a program, never by an `admin` membership next to
@@ -79,6 +82,13 @@ token refuses a token carrying other roles or another organization, a query cach
 only under the roles and organization that wrote it (shared entries included), and asynchronous inserts
 are batched and flushed per session authorization. `SET ROLE` cannot drop a role the token grants.
 
+**Grants.** A role holding a grant option (a schema's owner) could otherwise hand rights to anyone.
+`GRANT` checks the user's `grantees`, not the session's, so the directory sets them on the ephemeral user:
+the roles named in `grantees` that exist, and nobody else. SuperAdmin's grants may name anyone. A
+subject's grantees follow its latest token, and every user's follow the roles that exist: a migration
+that creates its roles and then grants to them in one session works, because a role is a grantee of the
+logins before it from the moment it exists.
+
 ## Configuration {#configuration}
 
 One section in `config.d`. Nothing in it is secret.
@@ -96,16 +106,19 @@ One section in `config.d`. Nothing in it is secret.
                 <tenant/>
             </roles>
 
+            <!-- The roles a GRANT made under an IAM identity may name. -->
+            <grantees>
+                <reader/>
+                <writer/>
+                <sink/>
+            </grantees>
+
             <rules>
                 <!-- A program: a client_credentials or workload token (type = "application")
-                     issued to this application (azp). -->
+                     minted for this application row (sub) and held by its client (azp). -->
                 <rule>
-                    <application>hanzo-event</application>
+                    <application>admin/hanzo-event</application>
                     <role>sink</role>
-                </rule>
-                <rule>
-                    <application>hanzo-event</application>
-                    <role>observer</role>
                 </rule>
                 <!-- A person: not a program, and a member of at least one org. -->
                 <rule>
@@ -129,20 +142,30 @@ One section in `config.d`. Nothing in it is secret.
 | `audience` | Required member of `aud`. Default `datastore`. |
 | `superadmin_kid` | The admin org's signing key; SuperAdmin holds only for a token it signed. Default `cert-admin`. |
 | `roles` | Roles every identity holds. |
-| `rules/rule` | One matcher and one `role`. Matchers: `<application>client-id</application>` (a program token whose `azp` is that client id), `<person/>` (a person, as above), `<superadmin/>` (SuperAdmin, as above). Rules add up; a rule with no matcher, two matchers or no role is a configuration error. |
+| `grantees` | Roles a `GRANT` made under an IAM identity may name (`User::grantees`); SuperAdmin's may name anyone. Default: none. |
+| `rules/rule` | One matcher and one `role`. Matchers: `<application>owner/name</application>` (a program token whose `sub` is that application row and whose `azp` is its `name`), `<person/>` (a person, as above), `<superadmin/>` (SuperAdmin, as above). Rules add up; a rule with no matcher, two matchers, no role, or an application that is not `owner/name` is a configuration error. |
+
+A program rule names an application ROW, never a bare client id. IAM keys a row by `(owner, name)` and
+lets only an org's own admins, or the platform for the reserved `admin` org, create one; a client id is
+first-come across every org. A tenant that registers the client id `hanzo-event` before the platform does
+gets tokens with `sub` `evilcorp/hanzo-event`, which match no rule. Requiring `azp` too refuses the
+row's token in the hands of another client (a delegated or exchanged token).
 
 The Hanzo image ships this section as `/etc/datastore-server/config.d/datastore-iam.xml`
 (`docker/server/datastore-iam.xml`). A binary without the IAM directory refuses to start on it, so it
-ships only with one that has it. Its rules name the client ids IAM provisions for the platform's
-processes (`<org>-<app>`, hanzoai/universe `charts/app/values/hanzo/iam-provision.yaml`):
+ships only with one that has it. Its rules name the application rows IAM provisions for the platform's
+processes (hanzoai/universe `charts/app/values/hanzo/iam-provision.yaml` converges each as the row
+`admin/<org>-<app>` with client id `<org>-<app>`):
 
-| Application | Process | Roles |
+| Application row | Process | Roles |
 |---|---|---|
-| `hanzo-event` | the event app | `sink`, `observer` |
-| `hanzo-o11y` | the telemetry plane, owner of the event schema | `writer`, `observer`, `schema` |
-| `hanzo-cloud` | the rest of the cloud host | `platform`, `observer` |
+| `admin/hanzo-event` | the event app | `sink` |
+| `admin/hanzo-o11y` | the telemetry plane, owner of the event schema | `writer`, `schema` |
+| `admin/hanzo-cloud` | the rest of the cloud host | `platform` |
 | any person | | `reader` |
 | SuperAdmin | | `superadmin` |
+
+No process reads the event plane across orgs: each reads as the org whose token it holds.
 
 Every identity also holds `tenant`. The gtests and the integration test load this file itself, not a
 copy of it.
@@ -156,13 +179,14 @@ in `users.d`), because something has to exist before the first migration can run
 - `schema`: what a schema's owning service needs to run its own migrations as its own IAM application,
   with no person, no SuperAdmin and no password. DDL and row policies on `event.*` and `attic.*`, `SELECT`
   and `INSERT` on `event.*` with grant option (so it can give the event-plane roles their rights and
-  nothing outside `event`), `CREATE ROLE` on exactly `tenant`, `reader`, `writer`, `sink` and `observer`,
-  the migration runner's ledger and lock (`hanzo.migration`: create, read, append; `hanzo.migration_lock_*`:
-  create, re-comment, drop), and reads of the `system` tables its guards query.
+  nothing outside `event`; `grantees` limit whom to `reader`, `writer` and `sink`), `CREATE ROLE` on
+  exactly `tenant`, `reader`, `writer` and `sink`, and reads of the `system` tables its guards query. The
+  migration runner keeps its ledger and lock in the schema's own database (`event.migration`,
+  `event.migration_lock_*`), so they need nothing more.
 - `platform`: the cloud host's own `hanzo` database (usage ledgers, rollups, risk features, the audit
   mirror): DDL, `SELECT` with grant option, `INSERT`, and row policies there, so the host confines its
   own org-keyed tables the way `schema` confines the event plane; reads of `system.tables`,
-  `system.columns` and `system.disks`. Nothing in `event`: its reads there are `observer`'s.
+  `system.columns` and `system.disks`. Nothing in `event`.
 
 The event plane's own roles and policies are `hanzoai/o11y` `deploy/datastore/migrations/0005_iam_roles.sql`,
 run by the o11y application under `schema`:
@@ -172,27 +196,26 @@ CREATE ROLE IF NOT EXISTS tenant;
 CREATE ROLE IF NOT EXISTS reader;
 CREATE ROLE IF NOT EXISTS writer;
 CREATE ROLE IF NOT EXISTS sink;
-CREATE ROLE IF NOT EXISTS observer;
+
+CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant;
+CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin;
+CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema;
 
 GRANT SELECT ON event.* TO reader;
 GRANT INSERT ON event.* TO writer;
 REVOKE INSERT ON event.fact FROM writer;
 GRANT INSERT ON event.fact TO sink;
-GRANT SELECT ON event.* TO observer;
-
-CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant;
-CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin;
-CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema;
-CREATE ROW POLICY OR REPLACE observer ON event.* USING 1 AS PERMISSIVE TO observer;
 ```
+
+The order is the safety: roles, then the policies that confine them, then the grants. A run that stops
+anywhere leaves a reader unable to read, never able to read every organization, because
+`users_without_row_policies_can_read_rows` lets a role with `SELECT` and no policy read everything.
 
 The confinement is on `tenant`, the role every identity holds, so a role granted `SELECT` later is
 confined without anyone extending the policy. Permissive policies are OR-ed: `schema` sees every row of
-its own plane, because a migration that backfills would otherwise read none and copy nothing, and
-`observer` sees every row because its reads span organizations by design (fleet views) or are made for a
-caller whose token cannot speak for the organization (an API key, a background job); those reads bind
-the organization themselves. Row policies filter reads only; `sink` and `writer` are the platform's
-ingest and insert rows for every organization, `sink` alone into `event.fact`.
+its own plane, because a migration that backfills would otherwise read none and copy nothing. Nobody else
+reads across organizations. Row policies filter reads only; `sink` and `writer` are the platform's
+ingest and insert rows for every organization, `sink` alone into `event.fact`, and neither reads.
 
 ### The host's own tables {#hanzo-tables}
 
@@ -200,15 +223,15 @@ Cloud reads some tables of its `hanzo` database AS a person's organization (the 
 exchanged for the `datastore` audience), so the row policy confines those reads whatever their SQL
 says. The host declares that confinement itself, as `platform`, for each org-keyed table it reads that
 way, with the table's own organization column. Table-level policies, never `ON hanzo.*` for `tenant`:
-`hanzo` also holds tables without an organization column (the migration ledger), and a database-level
-`tenant` policy would fail every read of them.
+`hanzo` also holds tables without an organization column, and a database-level `tenant` policy would fail
+every read of them. Policies first, grants last, for the reason above.
 
 ```sql
-GRANT SELECT ON hanzo.cloud_usage TO reader;
 CREATE ROW POLICY OR REPLACE tenant ON hanzo.cloud_usage USING organization = currentOrg() AS PERMISSIVE TO tenant;
-GRANT SELECT ON hanzo.account_usage TO reader;
 CREATE ROW POLICY OR REPLACE tenant ON hanzo.account_usage USING org = currentOrg() AS PERMISSIVE TO tenant;
 CREATE ROW POLICY OR REPLACE platform ON hanzo.* USING 1 AS PERMISSIVE TO platform;
+GRANT SELECT ON hanzo.cloud_usage TO reader;
+GRANT SELECT ON hanzo.account_usage TO reader;
 ```
 
 ## Limits {#limits}
@@ -222,9 +245,11 @@ CREATE ROW POLICY OR REPLACE platform ON hanzo.* USING 1 AS PERMISSIVE TO platfo
   stored definer that holds the view's rights. Materialized views that already exist keep the definer
   that created them; re-point them to a stored definer before removing that user.
 - The ephemeral users stay in memory until restart (one small entry per distinct `sub`).
-- A schema's owner is trusted with its plane: `schema` may write any `event` table (a migration backfills)
-  and rewrite the plane's row policies, and `platform` the same for `hanzo`. Confinement protects
-  tenants from each other and from a read that forgot its predicate, not from the plane's owner.
+- A schema's owner is trusted with its plane: `schema` may write any `event` table (a migration backfills),
+  rewrite the plane's row policies (whom a policy applies to is not limited), and grant `reader`, `writer`
+  and `sink` anything on `event`; `platform` the same for `hanzo`. Confinement protects tenants from each
+  other and from a read that forgot its predicate, not from the plane's owner.
 - A login that is not an IAM token (a `users.xml` user with a password) holds none of these roles, and
-  with `access_control_improvements.users_without_row_policies_can_read_rows` at its default it is not
-  confined by them either. Remove such users once every caller presents a token.
+  with `access_control_improvements.users_without_row_policies_can_read_rows` at its default (`true`) it
+  is not confined by them either. Remove such users once every caller presents a token, then set that
+  setting to `false`, so a table whose policies name nobody a caller holds shows that caller nothing.

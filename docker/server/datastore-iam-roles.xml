@@ -8,21 +8,21 @@
 
       schema      what a schema's owning service needs to run its own migrations, as its own IAM
                   application, with no person and no password: DDL on the event plane and the
-                  attic beside it, the event plane's row policies, the five event-plane roles by
+                  attic beside it, the event plane's row policies, the four event-plane roles by
                   name, and SELECT and INSERT on event.* with grant option so it can give those
-                  roles their rights. It cannot grant anything outside the event database, and it
-                  creates no role but the five it owns. The migration runner's own ledger and lock
-                  (hanzo.migration, hanzo.migration_lock_*, cloud datastore.Migrate) are the only
-                  tables it may touch outside the event plane.
+                  roles their rights. It cannot grant anything outside the event database, it
+                  creates no role but the four it owns, and the directory's <grantees> limit whom
+                  its grants may name to reader, writer and sink. The migration runner keeps its
+                  ledger and lock in the schema's own database (event.migration,
+                  event.migration_lock_*, cloud datastore.Migrate), so they need nothing more.
 
       platform    the cloud host (hanzo-cloud): the hanzo database it creates and owns (usage
                   ledgers, rollups, risk features, the audit mirror), including granting SELECT on
                   its own tables and writing their row policies, so it confines its own
-                  org-keyed tables the way schema confines the event plane. Its reads of the
-                  event plane are observer's, a role of the plane.
+                  org-keyed tables the way schema confines the event plane. Nothing in event.
 
-      The event-plane roles themselves (tenant, reader, writer, sink, observer), their grants and
-      their row policies are the schema's, and hanzoai/o11y migration 0005 creates them.
+      The event-plane roles themselves (tenant, reader, writer, sink), their grants and their row
+      policies are the schema's, and hanzoai/o11y migration 0005 creates them.
     -->
     <roles>
         <superadmin>
@@ -41,10 +41,7 @@
                 <query>GRANT CREATE ROLE ON reader</query>
                 <query>GRANT CREATE ROLE ON writer</query>
                 <query>GRANT CREATE ROLE ON sink</query>
-                <query>GRANT CREATE ROLE ON observer</query>
                 <query>GRANT SHOW ROLES ON *.*</query>
-                <query>GRANT CREATE TABLE, SELECT, INSERT ON hanzo.migration</query>
-                <query>GRANT CREATE TABLE, DROP TABLE, ALTER MODIFY COMMENT ON hanzo.migration_lock_*</query>
                 <query>GRANT SELECT ON system.tables</query>
                 <query>GRANT SELECT ON system.columns</query>
                 <query>GRANT SELECT ON system.parts</query>

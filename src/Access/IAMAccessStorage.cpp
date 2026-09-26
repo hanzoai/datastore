@@ -3,6 +3,7 @@
 #if USE_JWT_CPP && USE_SSL
 
 #include <Access/IAMAccessStorage.h>
+#include <Access/AccessChangesNotifier.h>
 #include <Access/AccessControl.h>
 #include <Access/Credentials.h>
 #include <Access/Role.h>
@@ -106,12 +107,13 @@ IAMVerifier::Params parseParams(const Poco::Util::AbstractConfiguration & config
     return params;
 }
 
-Strings parseCommonRoles(const Poco::Util::AbstractConfiguration & config, const String & prefix)
+/// The element names under `<prefix>.<list>`, e.g. <roles><tenant/></roles>.
+Strings parseNames(const Poco::Util::AbstractConfiguration & config, const String & prefix, const String & list)
 {
-    Strings roles;
-    if (config.has(prefix + ".roles"))
-        config.keys(prefix + ".roles", roles);
-    return roles;
+    Strings names;
+    if (config.has(prefix + "." + list))
+        config.keys(prefix + "." + list, names);
+    return names;
 }
 
 std::vector<IAMAccessStorage::Rule> parseRules(const Poco::Util::AbstractConfiguration & config, const String & prefix)
@@ -139,8 +141,10 @@ std::vector<IAMAccessStorage::Rule> parseRules(const Poco::Util::AbstractConfigu
             {
                 rule.kind = Kind::APPLICATION;
                 rule.application = config.getString(rule_prefix + ".application");
-                if (rule.application.empty())
-                    throw Exception(ErrorCodes::BAD_ARGUMENTS, "IAM user directory: {} has an empty <application>", rule_prefix);
+                if (!IAMRule::isApplicationRow(rule.application))
+                    throw Exception(ErrorCodes::BAD_ARGUMENTS,
+                        "IAM user directory: {} must name an IAM application row as <owner>/<name>, got '{}'",
+                        rule_prefix, rule.application);
                 ++matchers;
             }
             else if (field == "person")
@@ -181,10 +185,49 @@ IAMAccessStorage::IAMAccessStorage(
     : IAccessStorage(storage_name_)
     , access_control(access_control_)
     , verifier(parseParams(config, prefix), fetch ? std::move(fetch) : IAMVerifier::Fetch{fetchFromIssuer})
-    , common_roles(parseCommonRoles(config, prefix))
+    , common_roles(parseNames(config, prefix, "roles"))
+    , grantees(parseNames(config, prefix, "grantees"))
     , rules(parseRules(config, prefix))
     , memory_storage(storage_name_, access_control.getChangesNotifier(), false)
 {
+    role_change_subscription = access_control.subscribeForChanges<Role>(
+        [this](const std::vector<AccessChangesNotifier::Change> & changes)
+        {
+            /// Called on every notification round, with nothing when no role changed.
+            if (!changes.empty())
+                refreshGrantees();
+        });
+}
+
+
+RolesOrUsersSet IAMAccessStorage::resolveGrantees() const
+{
+    RolesOrUsersSet resolved;
+    for (const auto & name : grantees)
+        if (const auto role = access_control.find<Role>(name))
+            resolved.add(*role);
+    return resolved;
+}
+
+
+void IAMAccessStorage::refreshGrantees()
+{
+    /// Resolved before taking `mutex`: AccessControl::find() asks this storage too.
+    const auto resolved = resolveGrantees();
+
+    std::lock_guard lock(mutex);
+    for (const auto & id : memory_storage.findAll<User>())
+    {
+        const auto user = memory_storage.tryRead<User>(id);
+        if (!user || user->grantees.all || user->grantees == resolved)
+            continue;
+        memory_storage.update(id, [&](const AccessEntityPtr & entity, const UUID &) -> AccessEntityPtr
+        {
+            auto changed = typeid_cast<std::shared_ptr<User>>(entity->clone());
+            changed->grantees = resolved;
+            return changed;
+        });
+    }
 }
 
 
@@ -199,6 +242,11 @@ String IAMAccessStorage::getStorageParamsJSON() const
     for (const auto & role : common_roles)
         roles_json.add(role);
     json.set("roles", roles_json);
+
+    Poco::JSON::Array grantees_json;
+    for (const auto & role : grantees)
+        grantees_json.add(role);
+    json.set("grantees", grantees_json);
 
     Poco::JSON::Array rules_json;
     for (const auto & rule : rules)
@@ -226,17 +274,8 @@ Strings IAMAccessStorage::getRoleNames(const IAMIdentity & identity) const
 {
     Strings names = common_roles;
     for (const auto & rule : rules)
-    {
-        bool matches = false;
-        switch (rule.kind)
-        {
-            case Rule::Kind::APPLICATION: matches = identity.program && identity.application == rule.application; break;
-            case Rule::Kind::PERSON: matches = identity.person; break;
-            case Rule::Kind::SUPERADMIN: matches = identity.superadmin; break;
-        }
-        if (matches && std::find(names.begin(), names.end(), rule.role) == names.end())
+        if (rule.matches(identity) && std::find(names.begin(), names.end(), rule.role) == names.end())
             names.push_back(rule.role);
-    }
     return names;
 }
 
@@ -277,16 +316,34 @@ std::optional<AuthResult> IAMAccessStorage::authenticateImpl(
             LOG_WARNING(getLogger(), "Role '{}' of IAM subject '{}' does not exist, so it is not granted", name, identity.subject);
     }
 
+    /// Whom a GRANT made under this identity may name. InterpreterGrantQuery checks the user's grantees,
+    /// not the session's, so they are kept on the user and follow the subject's latest token. Only
+    /// SuperAdmin names anyone; everyone else names the configured roles that exist (refreshGrantees
+    /// adds one created later).
+    const RolesOrUsersSet allowed_grantees = identity.superadmin ? RolesOrUsersSet{RolesOrUsersSet::AllTag{}} : resolveGrantees();
+
     UUID id;
     {
         std::lock_guard lock(mutex);
         if (const auto found = memory_storage.find<User>(identity.subject))
+        {
             id = *found;
+            if (memory_storage.read<User>(id)->grantees != allowed_grantees)
+            {
+                memory_storage.update(id, [&](const AccessEntityPtr & entity, const UUID &) -> AccessEntityPtr
+                {
+                    auto user = typeid_cast<std::shared_ptr<User>>(entity->clone());
+                    user->grantees = allowed_grantees;
+                    return user;
+                });
+            }
+        }
         else
         {
             auto user = std::make_shared<User>();
             user->setName(identity.subject);
             user->authentication_methods.emplace_back(AuthenticationType::JWT);
+            user->grantees = allowed_grantees;
             id = memory_storage.insert(user);
         }
 

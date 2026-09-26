@@ -462,6 +462,35 @@ IAMIdentity IAMVerifier::verify(const String & token) const
     return identity;
 }
 
+
+bool IAMRule::isApplicationRow(const String & row)
+{
+    const auto slash = row.find('/');
+    return slash != String::npos && slash > 0 && slash + 1 < row.size() && row.find('/', slash + 1) == String::npos && isName(row);
+}
+
+
+bool IAMRule::matches(const IAMIdentity & identity) const
+{
+    switch (kind)
+    {
+        case Kind::APPLICATION:
+        {
+            /// Both halves: the row IAM minted the token for (`sub`), and the client that holds it (`azp`),
+            /// so neither a same-named client of another org nor a token delegated to another client matches.
+            if (!identity.program || identity.subject != application)
+                return false;
+            const auto slash = application.find('/');
+            return slash != String::npos && identity.application == std::string_view(application).substr(slash + 1);
+        }
+        case Kind::PERSON:
+            return identity.person;
+        case Kind::SUPERADMIN:
+            return identity.superadmin;
+    }
+    return false;
+}
+
 }
 
 #endif

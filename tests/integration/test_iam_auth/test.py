@@ -24,35 +24,37 @@ instance = cluster.add_instance(
 )
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 
-# The event plane, then the statements of 0005_iam_roles.sql, each run as the o11y application.
-MIGRATION = [
+# The event plane and its rows, as the o11y application.
+PLANE = [
     "CREATE DATABASE IF NOT EXISTS event",
     "CREATE TABLE IF NOT EXISTS event.fact (org LowCardinality(String), id String) ENGINE = MergeTree ORDER BY (org, id)",
     "CREATE TABLE IF NOT EXISTS event.sample (org LowCardinality(String), value Float64) ENGINE = MergeTree ORDER BY org",
+    "INSERT INTO event.fact VALUES ('acme', 'a1'), ('acme', 'a2'), ('zoo', 'z1'), ('', 'none')",
+]
+
+# The statements of hanzoai/o11y deploy/datastore/migrations/0005_iam_roles.sql, in its order: roles,
+# then the policies that confine them, then the grants.
+MIGRATION = [
     "CREATE ROLE IF NOT EXISTS tenant",
     "CREATE ROLE IF NOT EXISTS reader",
     "CREATE ROLE IF NOT EXISTS writer",
     "CREATE ROLE IF NOT EXISTS sink",
-    "CREATE ROLE IF NOT EXISTS observer",
+    "CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant",
+    "CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin",
+    "CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema",
     "GRANT SELECT ON event.* TO reader",
     "GRANT INSERT ON event.* TO writer",
     "REVOKE INSERT ON event.fact FROM writer",
     "GRANT INSERT ON event.fact TO sink",
-    "GRANT SELECT ON event.* TO observer",
-    "CREATE ROW POLICY OR REPLACE tenant ON event.* USING org = currentOrg() AS PERMISSIVE TO tenant",
-    "CREATE ROW POLICY OR REPLACE superadmin ON event.* USING 1 AS PERMISSIVE TO superadmin",
-    "CREATE ROW POLICY OR REPLACE schema ON event.* USING 1 AS PERMISSIVE TO schema",
-    "CREATE ROW POLICY OR REPLACE observer ON event.* USING 1 AS PERMISSIVE TO observer",
     """SELECT throwIf(
         (SELECT count() FROM system.roles
-          WHERE name IN ('tenant', 'reader', 'writer', 'sink', 'observer', 'schema', 'platform', 'superadmin')) != 8
-     OR (SELECT count() FROM system.row_policies WHERE database = 'event') != 4
+          WHERE name IN ('tenant', 'reader', 'writer', 'sink', 'schema', 'platform', 'superadmin')) != 7
+     OR (SELECT count() FROM system.row_policies WHERE database = 'event') != 3
      OR (SELECT count() FROM system.row_policies
           WHERE database = 'event' AND table = ''
             AND ((short_name = 'tenant' AND select_filter = 'org = currentOrg()' AND apply_to_list = ['tenant'])
               OR (short_name = 'superadmin' AND select_filter = '1' AND apply_to_list = ['superadmin'])
-              OR (short_name = 'schema' AND select_filter = '1' AND apply_to_list = ['schema'])
-              OR (short_name = 'observer' AND select_filter = '1' AND apply_to_list = ['observer']))) != 4,
+              OR (short_name = 'schema' AND select_filter = '1' AND apply_to_list = ['schema']))) != 3,
         'The IAM roles or the event.* row policies are not as this file declares them.') AS ok""",
 ]
 
@@ -70,7 +72,14 @@ def person(sub: str, orgs: str, **claims: str) -> str:
 
 
 def program(application: str, **claims: str) -> str:
+    """A client_credentials token of the platform's application row admin/<application>, as IAM mints it."""
     return token(sub=f"admin/{application}", owner="hanzo", azp=application, type="application", **claims)
+
+
+def confined(bearer: str) -> None:
+    """A person of acme reads acme's rows, or is refused; never another org's."""
+    code, body = http("SELECT org, count() FROM event.fact GROUP BY org ORDER BY org FORMAT TSV", bearer)
+    assert code != "200" or body in ("", "acme\t2\n"), body
 
 
 def http(sql: str, bearer: str, extra: str = "") -> typing.Tuple[str, str]:
@@ -123,13 +132,16 @@ def started_cluster() -> typing.Generator[ClickHouseCluster, None, None]:
             max_attempts=40,
             delay=0.5,
         )
-        # The host creates the database it owns, where the migration runner keeps its ledger.
+        # The host creates the database it owns.
         ok("CREATE DATABASE IF NOT EXISTS hanzo", program("hanzo-cloud"))
-        # The schema's owner applies its own migration as its own identity.
+        # The schema's owner applies its own migration as its own identity. Wherever the run stops, a
+        # person reads their own org's rows or none: never every org's.
         schema = program("hanzo-o11y")
+        for statement in PLANE:
+            ok(statement, schema)
         for statement in MIGRATION:
             ok(statement, schema)
-        ok("INSERT INTO event.fact VALUES ('acme', 'a1'), ('acme', 'a2'), ('zoo', 'z1'), ('', 'none')", schema)
+            confined(person("acme/alice", "acme"))
         yield cluster
     finally:
         cluster.shutdown()
@@ -171,12 +183,12 @@ def test_identity_is_the_token(started_cluster):
     assert "IDENTIFIED WITH jwt" in ok("SHOW CREATE USER `acme/alice`", person("admin/z", "admin", kid="cert-admin"))
 
 
-def test_event_app_inserts_facts_and_reads_the_plane(started_cluster):
+def test_event_app_inserts_facts_and_reads_nothing(started_cluster):
     event = program("hanzo-event")
-    assert ok("SELECT arraySort(currentRoles()) FORMAT TSV", event) == "['observer','sink','tenant']\n"
+    assert ok("SELECT arraySort(currentRoles()) FORMAT TSV", event) == "['sink','tenant']\n"
     ok("INSERT INTO event.fact VALUES ('hanzo', 'h1')", event)
-    # Its reads for callers no token speaks for span orgs; each binds its own tenant predicate.
-    assert ok("SELECT count() FROM event.fact", event) == f"{FACTS + 1}\n"
+    # INSERT on event.fact and nothing else: no read of any org's rows, no other table.
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.fact", event)
     assert "ACCESS_DENIED" in denied("INSERT INTO event.sample VALUES ('hanzo', 1)", event)
     assert "ACCESS_DENIED" in denied("ALTER TABLE event.fact DELETE WHERE 1", event)
     ok("DELETE FROM event.fact WHERE id = 'h1'", program("hanzo-o11y"))
@@ -191,24 +203,33 @@ def test_telemetry_writer_writes_everything_but_the_facts(started_cluster):
 
 
 def test_no_other_application_is_the_sink(started_cluster):
+    # A tenant that registered the client id hanzo-event in its own org first: IAM signs its own row,
+    # evilcorp/hanzo-event, as `sub`. A client id alone names nobody.
+    squatter = token(sub="evilcorp/hanzo-event", owner="evilcorp", azp="hanzo-event", type="application", orgs="evilcorp")
+    assert ok("SELECT arraySort(currentRoles()) FORMAT TSV", squatter) == "['tenant']\n"
     for bearer in [
+        squatter,
         program("hanzo-cloud"),
+        # The platform's row held by another client (a delegated or exchanged token).
+        token(sub="admin/hanzo-event", owner="hanzo", azp="hanzo-sandbox", type="application"),
         # A person signed in through the event app's application is a reader, not the sink.
         person("hanzo/dan", "hanzo", azp="hanzo-event"),
         # A token that calls itself a program in any word but IAM's is no program.
         token(sub="admin/hanzo-event", azp="hanzo-event", type="program"),
     ]:
         assert "ACCESS_DENIED" in denied("INSERT INTO event.fact VALUES ('hanzo', 'x')", bearer)
+    # Nor does the squatter read anything, its own org's rows included: it holds no SELECT.
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.fact", squatter)
 
 
 def test_platform_owns_the_hanzo_database(started_cluster):
     host = program("hanzo-cloud")
-    assert ok("SELECT arraySort(currentRoles()) FORMAT TSV", host) == "['observer','platform','tenant']\n"
+    assert ok("SELECT arraySort(currentRoles()) FORMAT TSV", host) == "['platform','tenant']\n"
     ok("CREATE TABLE IF NOT EXISTS hanzo.cloud_usage (organization String, tokens UInt32) ENGINE = MergeTree ORDER BY organization", host)
     ok("INSERT INTO hanzo.cloud_usage VALUES ('acme', 10), ('zoo', 20)", host)
     ok("ALTER TABLE hanzo.cloud_usage ADD COLUMN IF NOT EXISTS model String", host)
-    # The event plane it reads across orgs and never writes or reshapes.
-    assert ok("SELECT count() FROM event.fact", host) == f"{FACTS}\n"
+    # The event plane it neither reads nor writes nor reshapes: an org's read is that org's token.
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.fact", host)
     assert "ACCESS_DENIED" in denied("INSERT INTO event.fact VALUES ('hanzo', 'x')", host)
     assert "ACCESS_DENIED" in denied("CREATE TABLE event.escape (org String) ENGINE = Memory", host)
     assert "ACCESS_DENIED" in denied("CREATE TABLE default.escape (x UInt8) ENGINE = Memory", host)
@@ -216,10 +237,11 @@ def test_platform_owns_the_hanzo_database(started_cluster):
     assert "ACCESS_DENIED" in denied("GRANT SELECT ON event.* TO sink", host)
 
     # It confines its own org-keyed tables for the reads cloud makes as a person's org, the way
-    # 0005 confines the event plane: SELECT for readers, the tenant's rows only, every row for itself.
-    ok("GRANT SELECT ON hanzo.cloud_usage TO reader", host)
+    # 0005 confines the event plane: the tenant's rows only, every row for itself, and only then
+    # SELECT for readers.
     ok("CREATE ROW POLICY OR REPLACE tenant ON hanzo.cloud_usage USING organization = currentOrg() AS PERMISSIVE TO tenant", host)
     ok("CREATE ROW POLICY OR REPLACE platform ON hanzo.* USING 1 AS PERMISSIVE TO platform", host)
+    ok("GRANT SELECT ON hanzo.cloud_usage TO reader", host)
     assert ok("SELECT organization, sum(tokens) FROM hanzo.cloud_usage GROUP BY organization FORMAT TSV", person("acme/alice", "acme")) == "acme\t10\n"
     assert ok("SELECT sum(tokens) FROM hanzo.cloud_usage", host) == "30\n"
     # Nobody else touches the host's database.
@@ -256,23 +278,65 @@ def test_schema_role_is_scoped_to_its_database(started_cluster):
 
 
 def test_schema_keeps_the_migration_ledger(started_cluster):
-    # What cloud's datastore.Migrate runs, as the o11y application: the ledger, then one lock
-    # generation held, renewed and released.
+    # What cloud's datastore.Migrate runs, as the o11y application, in the schema's own database: the
+    # ledger (org-first, like every table of the plane), then one lock generation held, renewed and
+    # released. It needs no right outside `event`.
     schema = program("hanzo-o11y")
+    ok("CREATE DATABASE IF NOT EXISTS event", schema)
     ok(
-        "CREATE TABLE IF NOT EXISTS hanzo.migration (set LowCardinality(String), version UInt32, name String, "
-        "sum String, by String, at DateTime64(3) DEFAULT now64(3)) ENGINE = ReplacingMergeTree(at) ORDER BY (set, version)",
+        "CREATE TABLE IF NOT EXISTS event.migration (org LowCardinality(String) DEFAULT '', set LowCardinality(String), "
+        "version UInt32, name String, sum String, by String, at DateTime64(3) DEFAULT now64(3)) "
+        "ENGINE = ReplacingMergeTree(at) ORDER BY (org, set, version)",
         schema,
     )
-    ok("CREATE TABLE hanzo.migration_lock_o11y_1 (held UInt8) ENGINE = Null COMMENT 'o11y-test until 0'", schema)
-    ok("SELECT name, comment FROM system.tables WHERE database = 'hanzo' AND startsWith(name, 'migration_lock_o11y_')", schema)
-    ok("ALTER TABLE hanzo.migration_lock_o11y_1 MODIFY COMMENT 'o11y-test until 1'", schema)
-    ok("INSERT INTO hanzo.migration (set, version, name, sum, by) VALUES ('o11y', 5, '0005_iam_roles.sql', 'digest', 'o11y-test')", schema)
-    assert ok("SELECT version FROM hanzo.migration FINAL WHERE set = 'o11y' FORMAT TSV", schema) == "5\n"
-    ok("DROP TABLE IF EXISTS hanzo.migration_lock_o11y_1", schema)
-    # The ledger itself stays: its runner records, it does not rewrite.
-    assert "ACCESS_DENIED" in denied("DROP TABLE hanzo.migration", schema)
-    assert "ACCESS_DENIED" in denied("ALTER TABLE hanzo.migration DELETE WHERE 1", schema)
+    lock = "SELECT name, comment FROM system.tables WHERE database = 'event' AND startsWith(name, 'migration_lock_o11y_') FORMAT TSV"
+    assert ok(lock, schema) == ""
+    ok("CREATE TABLE event.migration_lock_o11y_1 (held UInt8) ENGINE = Null COMMENT 'o11y-test until 0'", schema)
+    assert ok(lock, schema) == "migration_lock_o11y_1\to11y-test until 0\n"
+    ok("ALTER TABLE event.migration_lock_o11y_1 MODIFY COMMENT 'o11y-test until 1'", schema)
+    ok("SELECT toUnixTimestamp(now()) AS now", schema)
+    ok("INSERT INTO event.migration (set, version, name, sum, by) VALUES ('o11y', 5, '0005_iam_roles.sql', 'digest', 'o11y-test')", schema)
+    assert ok("SELECT version, sum FROM event.migration FINAL WHERE set = 'o11y' FORMAT TSV", schema) == "5\tdigest\n"
+    ok("DROP TABLE IF EXISTS event.migration_lock_o11y_1", schema)
+    # A tenant sees none of the ledger (its org is ''), and the host does not touch it.
+    assert ok("SELECT count() FROM event.migration", person("acme/alice", "acme")) == "0\n"
+    assert "ACCESS_DENIED" in denied("SELECT count() FROM event.migration", program("hanzo-cloud"))
+    # Nothing of the host's database is the schema's.
+    assert "ACCESS_DENIED" in denied("CREATE TABLE IF NOT EXISTS hanzo.migration (x UInt8) ENGINE = Memory", schema)
+
+
+def test_grants_reach_only_the_planes_roles(started_cluster):
+    # The schema's grant option (and the host's) may name reader, writer and sink, and nobody else: not a
+    # user of another directory, not another role. SuperAdmin's may name anyone.
+    superadmin = person("admin/z", "admin", kid="cert-admin")
+    ok("CREATE ROLE IF NOT EXISTS outsider", superadmin)
+    ok("CREATE USER IF NOT EXISTS legacy HOST NONE", superadmin)
+    schema = program("hanzo-o11y")
+    for grantee in ["legacy", "outsider", "tenant", "legacy, reader"]:
+        assert "is not allowed as grantee" in denied(f"GRANT SELECT ON event.* TO {grantee}", schema), grantee
+    assert "is not allowed as grantee" in denied("GRANT SELECT ON hanzo.* TO legacy", program("hanzo-cloud"))
+    ok("GRANT SELECT ON event.fact TO reader", schema)
+    assert ok("SHOW GRANTS FOR legacy FORMAT TSV", superadmin) == ""
+    assert ok("SHOW GRANTS FOR outsider FORMAT TSV", superadmin) == ""
+    ok("GRANT SELECT ON event.fact TO outsider", superadmin)
+    ok("DROP USER legacy", superadmin)
+    ok("DROP ROLE outsider", superadmin)
+
+
+def test_migration_in_one_session_grants_to_the_roles_it_creates(started_cluster):
+    # Cloud's runner applies a migration over one pooled connection, logged in before the migration
+    # creates its roles. The roles it creates are grantees of that login from the moment they exist.
+    superadmin = person("admin/z", "admin", kid="cert-admin")
+    ok("DROP ROLE IF EXISTS reader, writer, sink", superadmin)
+    native(";\n".join(MIGRATION), program("hanzo-o11y"))
+    grants = ok("SHOW GRANTS FOR reader, writer, sink FORMAT TSV", superadmin)
+    assert grants == (
+        "GRANT SELECT ON event.* TO reader\n"
+        "GRANT INSERT ON event.* TO writer\n"
+        "REVOKE INSERT ON event.fact FROM writer\n"
+        "GRANT INSERT ON event.fact TO sink\n"
+    ), grants
+    assert ok("SELECT count() FROM event.fact", person("acme/alice", "acme")) == "2\n"
 
 
 def test_query_cache_keeps_sessions_apart(started_cluster):
