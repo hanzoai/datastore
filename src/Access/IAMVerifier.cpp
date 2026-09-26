@@ -228,20 +228,8 @@ IAMVerifier::Keys IAMVerifier::parseKeys(const String & jwks)
 }
 
 
-void IAMVerifier::refreshKeys() const
+std::shared_ptr<const IAMVerifier::Keys> IAMVerifier::fetchKeys() const
 {
-    std::lock_guard fetch_lock(fetch_mutex);
-    {
-        std::lock_guard lock(mutex);
-        const auto now = Clock::now();
-        /// Bounded: a fetch that ran (or failed) less than min_refresh ago stands, including the one
-        /// another thread finished while this one waited for fetch_mutex.
-        if (attempted && now - attempted_at < params.min_refresh)
-            return;
-        attempted = true;
-        attempted_at = now;
-    }
-
     String issuer = params.issuer;
     while (issuer.ends_with('/'))
         issuer.pop_back();
@@ -266,22 +254,66 @@ void IAMVerifier::refreshKeys() const
     auto fresh = std::make_shared<const Keys>(parseKeys(fetch(uri)));
     if (fresh->empty())
         throw Exception(ErrorCodes::AUTHENTICATION_FAILED, "IAM JWKS at {} holds no RS256, ES256 or EdDSA signing key", quote(uri));
+    return fresh;
+}
+
+
+void IAMVerifier::refreshKeys() const
+{
+    {
+        std::lock_guard lock(mutex);
+        /// Bounded: an attempt that ended less than min_refresh ago stands, including the one another
+        /// caller finished while this one waited for fetch_mutex.
+        if (attempted && Clock::now() - attempted_at < params.min_refresh)
+            return;
+    }
+
+    /// The attempt is stamped when it ends, not when it starts: a fetch slower than min_refresh would
+    /// otherwise hand every caller queued behind it a bound that had already run out, and each would
+    /// fetch again in turn.
+    std::shared_ptr<const Keys> fresh;
+    try
+    {
+        fresh = fetchKeys();
+    }
+    catch (...)
+    {
+        std::lock_guard lock(mutex);
+        attempted = true;
+        attempted_at = Clock::now();
+        throw;
+    }
 
     std::lock_guard lock(mutex);
     keys = std::move(fresh);
-    fetched_at = Clock::now();
+    attempted = true;
+    attempted_at = fetched_at = Clock::now();
 }
 
 
 std::shared_ptr<const IAMVerifier::Keys> IAMVerifier::findKeys(const String & kid) const
 {
+    bool held = false;
     {
         std::lock_guard lock(mutex);
-        if (keys && Clock::now() - fetched_at < params.refresh && keys->contains(kid))
+        held = keys && keys->contains(kid);
+        if (held && Clock::now() - fetched_at < params.refresh)
             return keys;
     }
 
-    /// Stale, never fetched, or the kid is new (IAM rotated its keys): refetch, within the bound.
+    /// Stale, never fetched, or the kid is new (IAM rotated its keys): refetch, within the bound. A
+    /// held key stays in service meanwhile: when another caller is already fetching, this one verifies
+    /// with the set it has instead of waiting on the issuer, which may be slow or down. A kid the set
+    /// does not hold has nothing to verify with, so that caller waits for the fetch.
+    std::unique_lock fetch_lock(fetch_mutex, std::defer_lock);
+    if (held && !fetch_lock.try_lock())
+    {
+        std::lock_guard lock(mutex);
+        return keys;
+    }
+    if (!fetch_lock.owns_lock())
+        fetch_lock.lock();
+
     try
     {
         refreshKeys();

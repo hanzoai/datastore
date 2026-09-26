@@ -8,8 +8,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <atomic>
 #include <map>
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace DB;
@@ -333,6 +336,110 @@ TEST(IAMVerifierVectors, AgreeWithAuthz)
         EXPECT_EQ(identity.person, vector.at("person").get<bool>()) << name;
         EXPECT_EQ(identity.superadmin, vector.at("superadmin").get<bool>()) << name;
     }
+}
+
+namespace
+{
+
+/// An issuer for the refresh tests: safe to call from many threads, and as slow or as down as the test
+/// makes it. `attempts` counts discovery fetches, one per refresh attempt.
+struct SlowIssuer
+{
+    String keys;
+    std::chrono::milliseconds delay{0};
+    std::atomic<bool> slow{false};
+    std::atomic<bool> down{false};
+    std::atomic<size_t> attempts{0};
+
+    IAMVerifier::Fetch fetch()
+    {
+        return [this](const String & url) -> String
+        {
+            if (slow)
+                std::this_thread::sleep_for(delay);
+            if (down)
+                throw std::runtime_error("timeout");
+            if (url == issuer + "/.well-known/openid-configuration")
+            {
+                ++attempts;
+                return R"({"issuer":")" + issuer + R"(","jwks_uri":")" + issuer + R"(/jwks"})";
+            }
+            return keys;
+        };
+    }
+};
+
+/// Seconds each of `callers` concurrent verify() calls of `token` took.
+std::vector<double> verifyConcurrently(const IAMVerifier & verifier, const String & token, size_t callers, bool accepted)
+{
+    std::vector<double> seconds(callers);
+    std::vector<std::thread> threads;
+    for (size_t i = 0; i < callers; ++i)
+        threads.emplace_back([&, i]
+        {
+            const auto start = std::chrono::steady_clock::now();
+            if (accepted)
+                EXPECT_NO_THROW(verifier.verify(token));
+            else
+                EXPECT_THROW(verifier.verify(token), Exception);
+            seconds[i] = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        });
+    for (auto & thread : threads)
+        thread.join();
+    std::sort(seconds.begin(), seconds.end());
+    return seconds;
+}
+
+}
+
+TEST(IAMVerifierRefresh, HeldKeyKeepsVerifyingWhileTheSetRefreshes)
+{
+    /// The hourly refresh falls due while the issuer is blackholed (every fetch hangs, then fails): one
+    /// login pays for the attempt, every other login verifies with the key it already holds.
+    const auto key = makeKey("cert-rsa", "RS256");
+    SlowIssuer slow_issuer;
+    slow_issuer.keys = jwks({&key});
+    slow_issuer.delay = std::chrono::milliseconds(2000);
+    IAMVerifier::Params params;
+    params.issuer = issuer;
+    params.audience = audience;
+    params.refresh = std::chrono::seconds(1);      /// scaled down from 3600s
+    params.min_refresh = std::chrono::seconds(1);  /// scaled down from 30s
+    IAMVerifier verifier(params, slow_issuer.fetch());
+
+    const String token = sign(claims(key), key);
+    ASSERT_NO_THROW(verifier.verify(token));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));  /// the held set is stale and a refresh is due
+    slow_issuer.slow = true;
+    slow_issuer.down = true;
+
+    const auto seconds = verifyConcurrently(verifier, token, 8, /* accepted = */ true);
+    EXPECT_EQ(slow_issuer.attempts, 1u);  /// the warm fetch; the failed one never reached discovery's answer
+    EXPECT_GE(seconds.back(), 1.5);       /// the one refreshing caller
+    EXPECT_LT(seconds[seconds.size() - 2], 0.5) << "a second caller waited on the issuer";
+}
+
+TEST(IAMVerifierRefresh, SlowFetchDoesNotLetWaitersRefetch)
+{
+    /// A burst of tokens naming a kid nobody published, against an issuer slower than min_refresh: the
+    /// callers queued behind the one fetch reuse its outcome instead of each fetching again in turn.
+    const auto key = makeKey("cert-rsa", "RS256");
+    SlowIssuer slow_issuer;
+    slow_issuer.keys = jwks({&key});
+    slow_issuer.delay = std::chrono::milliseconds(800);  /// two requests per refresh: 1.6s per attempt
+    IAMVerifier::Params params;
+    params.issuer = issuer;
+    params.audience = audience;
+    params.min_refresh = std::chrono::seconds(1);
+    IAMVerifier verifier(params, slow_issuer.fetch());
+
+    ASSERT_NO_THROW(verifier.verify(sign(claims(key), key)));
+    ASSERT_EQ(slow_issuer.attempts, 1u);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));  /// past min_refresh: one refetch is due
+    slow_issuer.slow = true;
+
+    verifyConcurrently(verifier, sign(claims(key).set_key_id("cert-unknown"), key), 8, /* accepted = */ false);
+    EXPECT_EQ(slow_issuer.attempts, 2u);
 }
 
 TEST(IAMVerifierKeys, KeepsOnlyUsableSigningKeys)

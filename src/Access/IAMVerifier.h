@@ -45,8 +45,11 @@ struct IAMIdentity
 ///
 /// Keys come from the issuer's OIDC discovery document (`<issuer>/.well-known/openid-configuration`
 /// -> `jwks_uri`). They are cached, refetched once `Params::refresh` has passed, and refetched early
-/// when a token names a `kid` the cache does not hold, but never more often than `Params::min_refresh`:
-/// a stream of forged kids cannot turn the server into a request amplifier against the issuer.
+/// when a token names a `kid` the cache does not hold, but never more often than `Params::min_refresh`
+/// after the previous attempt ended: a stream of forged kids cannot turn the server into a request
+/// amplifier against the issuer. A key the cache holds keeps verifying while its set is refreshed:
+/// one caller refreshes and every other caller uses the held set without waiting on the issuer. Only a
+/// caller whose `kid` the cache does not hold waits for the fetch, since nothing else can verify it.
 ///
 /// Algorithms: RS256, ES256 (P-256) and EdDSA (Ed25519), nothing else. The key decides the algorithm:
 /// an RSA key verifies only RS256, a P-256 key only ES256, an Ed25519 key only EdDSA, and the token
@@ -96,7 +99,9 @@ public:
 
 private:
     std::shared_ptr<const Keys> findKeys(const String & kid) const;
+    /// Called with fetch_mutex held.
     void refreshKeys() const;
+    std::shared_ptr<const Keys> fetchKeys() const;
 
     const Params params;
     const Fetch fetch;
@@ -106,8 +111,8 @@ private:
     mutable std::mutex fetch_mutex;  /// one fetch at a time; the others wait and reuse its result
     mutable std::mutex mutex;        /// guards the fields below
     mutable std::shared_ptr<const Keys> keys;
-    mutable Clock::time_point fetched_at;    /// last successful fetch
-    mutable Clock::time_point attempted_at;  /// last fetch attempt, successful or not
+    mutable Clock::time_point fetched_at;    /// end of the last successful fetch
+    mutable Clock::time_point attempted_at;  /// end of the last fetch attempt, successful or not
     mutable bool attempted = false;
 };
 
