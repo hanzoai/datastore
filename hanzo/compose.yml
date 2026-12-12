@@ -19,7 +19,7 @@ services:
       DATASTORE_DEFAULT_ACCESS_MANAGEMENT: 1
       HANZO_HA_ENABLED: "1"
       HANZO_HA_BACKEND: quasar
-      HANZO_HA_DATASTORE_AUTO_ELECT: "true"
+      HANZO_HA_DATASTORE_AUTO_ELECT: "false"
     ulimits:
       nofile:
         soft: 262144

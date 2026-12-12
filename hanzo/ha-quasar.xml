@@ -3,8 +3,8 @@
       Native Quasar HA defaults for Hanzo Datastore unified via hanzod:
         Lease key:           /hanzo/ha/datastore/writer
         Service descriptor:  /hanzo/ha/services/datastore
-        Ingress endpoints:   :8125 (HTTP writer), :9015 (native TCP writer), :8126 (HTTP RO pool)
-      Safe for both standalone startup and replicated multi-node clusters.
+        Ingress endpoints:   :8125 (HTTP writer), :9015 (native TCP writer), :8126 (HTTP RO pool); Base listener uses :8097
+      Auto-election defaults to false (HANZO_HA_DATASTORE_AUTO_ELECT=false) until replication and fencing are active.
     -->
     <distributed_ddl>
         <path>/datastore/task_queue/ddl</path>
