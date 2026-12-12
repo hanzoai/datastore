@@ -189,6 +189,7 @@ COPY --from=builder /src/docker/server/docker_related_config.xml /etc/datastore-
 # no TTL and filled the data disk, taking down api.hanzo.ai. It ships in the
 # image so a fresh instance is bounded before anyone remembers to configure it.
 COPY --from=builder /src/docker/server/datastore-log-retention.xml /etc/datastore-server/config.d/
+COPY --from=builder /src/hanzo/ha-quasar.xml /etc/datastore-server/config.d/ha-quasar.xml
 COPY --from=builder /src/docker/server/entrypoint.sh /entrypoint.sh
 
 # ugo+Xrw, not chown: OpenShift and friends start the container as an arbitrary

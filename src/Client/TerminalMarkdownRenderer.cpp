@@ -222,7 +222,7 @@ The `JSON` type is designed for querying, filtering, and aggregating specific fi
 - Your data structure is known and consistent - in this case, use normal columns, `Tuple`, `Array`, `Dynamic`, or `Variant` types instead
 - `JSON` documents are treated as opaque blobs that are only stored and retrieved in their entirety without field-level analysis
 - You don't need to query or filter on individual JSON fields within the database
-- The `JSON` is simply a transport/storage format, not analyzed within ClickHouse
+- The `JSON` is simply a transport/storage format, not analyzed within Hanzo Datastore
 
 <Tip>
 If `JSON` is an opaque document that isn't analyzed inside the database, and only stored and retrieved back, it should be stored as a `String` field. The `JSON` type's benefits only materialize when you need to efficiently query, filter, or aggregate on specific fields within dynamic `JSON` structures.
@@ -253,9 +253,9 @@ You can also mix approaches—use standard columns for predictable top-level fie
 | [`output_format_binary_write_json_as_string`](/reference/settings/formats#output_format_binary_write_json_as_string)                   | Allows to write values of the [`JSON`](/reference/data-types/newjson) data type as `JSON` [String](/reference/data-types/string) values in [`RowBinary`](/reference/formats/RowBinary/RowBinary) output format.                            | `false` |
 | [`input_format_binary_read_json_as_string`](/reference/settings/formats#input_format_binary_read_json_as_string)                       | Allows to read values of the [`JSON`](/reference/data-types/newjson) data type as `JSON` [String](/reference/data-types/string) values in [`RowBinary`](/reference/formats/RowBinary/RowBinary) input format.                              | `false` |)DOCS_MD"},
 
-    {"data-types-matching.mdx", R"DOCS_MD(The table below shows all data types supported by the Apache Avro format, and their corresponding ClickHouse [data types](/reference/data-types/index) in `INSERT` and `SELECT` queries.
+    {"data-types-matching.mdx", R"DOCS_MD(The table below shows all data types supported by the Apache Avro format, and their corresponding Hanzo Datastore [data types](/reference/data-types/index) in `INSERT` and `SELECT` queries.
 
-| Avro data type `INSERT`                     | ClickHouse data type                                                                                                          | Avro data type `SELECT`         |
+| Avro data type `INSERT`                     | Hanzo Datastore data type                                                                                                     | Avro data type `SELECT`         |
 |---------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------------------------|
 | `boolean`, `int`, `long`, `float`, `double` | [Int(8\16\32)](/reference/data-types/int-uint), [UInt(8\16\32)](/reference/data-types/int-uint) | `int`                           |
 | `boolean`, `int`, `long`, `float`, `double` | [Int64](/reference/data-types/int-uint), [UInt64](/reference/data-types/int-uint)               | `long`                          |
@@ -284,7 +284,7 @@ You can also mix approaches—use standard columns for predictable top-level fie
 \* `bytes` is default, controlled by setting [`output_format_avro_string_column_pattern`](/reference/settings/formats#output_format_avro_string_column_pattern)
 
 \**  The [Variant type](/reference/data-types/variant) implicitly accepts `null` as a field value, so for example the Avro `union(T1, T2, null)` will be converted to `Variant(T1, T2)`.
-As a result, when producing Avro from ClickHouse, we have to always include the `null` type to the Avro `union` type set as we don't know if any value is actually `null` during the schema inference.
+As a result, when producing Avro from Hanzo Datastore, we have to always include the `null` type to the Avro `union` type set as we don't know if any value is actually `null` during the schema inference.
 
 \**\* [Avro logical types](https://avro.apache.org/docs/1.12.0/specification/#logical-types)
 
@@ -405,11 +405,11 @@ String badgeLabel(std::string_view name)
     if (name == "BetaBadge")
         return "Beta";
     if (name == "CloudNotSupportedBadge")
-        return "Not supported in ClickHouse Cloud";
+        return "Not supported in Hanzo Datastore Cloud";
     if (name == "CloudAvailableBadge")
-        return "Available in ClickHouse Cloud";
+        return "Available in Hanzo Datastore Cloud";
     if (name == "CloudOnlyBadge")
-        return "ClickHouse Cloud only";
+        return "Hanzo Datastore Cloud only";
     if (name == "PrivatePreviewBadge")
         return "Private Preview";
     if (name == "ScalePlanFeatureBadge")

@@ -876,7 +876,7 @@ TablesStatusResponse Connection::getTablesStatus(const ConnectionTimeouts & time
         writeStringBinary(hash, *out);
 #else
         throw Exception(ErrorCodes::SUPPORT_IS_DISABLED,
-                        "Inter-server secret support is disabled, because ClickHouse was built without SSL library");
+                        "Inter-server secret support is disabled, because Hanzo Datastore was built without SSL library");
 #endif
     }
 

@@ -1,4 +1,4 @@
-<clickhouse>
+<datastore>
     <driver>
         <!-- Source-tree example only. It is not installed by packages. -->
         <!-- Name of the driver as it appears in `CREATE FUNCTION ... ENGINE = DockerC(...)`. -->
@@ -21,8 +21,8 @@
 
         <!-- Environment variables exported when invoking the driver. -->
         <env>
-            <CLICKHOUSE_C_DRIVER_MEMORY>256m</CLICKHOUSE_C_DRIVER_MEMORY>
-            <CLICKHOUSE_C_DRIVER_CPUS>1.0</CLICKHOUSE_C_DRIVER_CPUS>
+            <DATASTORE_C_DRIVER_MEMORY>256m</DATASTORE_C_DRIVER_MEMORY>
+            <DATASTORE_C_DRIVER_CPUS>1.0</DATASTORE_C_DRIVER_CPUS>
         </env>
     </driver>
-</clickhouse>
+</datastore>

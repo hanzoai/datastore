@@ -115,16 +115,16 @@ int main()
     // --- a realistic ReplicatedMergeTree coordination sequence (parents before children) ---
     const int64_t session = 1;
     std::vector<Coordination::ZooKeeperRequestPtr> script = {
-        createReq("/clickhouse", ""),
-        createReq("/clickhouse/tables", ""),
-        createReq("/clickhouse/tables/events", ""),
-        createReq("/clickhouse/tables/events/replicas", ""),
-        createReq("/clickhouse/tables/events/replicas/r1", "active"),
-        createReq("/clickhouse/tables/events/replicas/r2", "active"),
-        createReq("/clickhouse/tables/events/block_numbers", "0"),
-        setReq("/clickhouse/tables/events/block_numbers", "1"),
-        setReq("/clickhouse/tables/events/block_numbers", "2"),
-        createReq("/clickhouse/tables/events/leader_election", "r1"),
+        createReq("/datastore", ""),
+        createReq("/datastore/tables", ""),
+        createReq("/datastore/tables/events", ""),
+        createReq("/datastore/tables/events/replicas", ""),
+        createReq("/datastore/tables/events/replicas/r1", "active"),
+        createReq("/datastore/tables/events/replicas/r2", "active"),
+        createReq("/datastore/tables/events/block_numbers", "0"),
+        setReq("/datastore/tables/events/block_numbers", "1"),
+        setReq("/datastore/tables/events/block_numbers", "2"),
+        createReq("/datastore/tables/events/leader_election", "r1"),
     };
 
     uint64_t height = 0;
@@ -182,25 +182,25 @@ int main()
     auto must = [&](bool cond, const std::string & what) { if (!cond) { std::printf("  ASSERT FAILED: %s\n", what.c_str()); ++failures; } };
 
     const std::vector<std::string> expect_present = {
-        "/clickhouse",
-        "/clickhouse/tables/events/replicas/r1",
-        "/clickhouse/tables/events/replicas/r2",
-        "/clickhouse/tables/events/block_numbers",
-        "/clickhouse/tables/events/leader_election",
+        "/datastore",
+        "/datastore/tables/events/replicas/r1",
+        "/datastore/tables/events/replicas/r2",
+        "/datastore/tables/events/block_numbers",
+        "/datastore/tables/events/leader_election",
     };
     for (const auto & p : expect_present)
         must(storage.container.contains(p), "node present: " + p);
 
-    must(storage.container.getValue("/clickhouse/tables/events/block_numbers").getData() == "2",
+    must(storage.container.getValue("/datastore/tables/events/block_numbers").getData() == "2",
          "block_numbers committed value == '2' (both SETs applied in order)");
-    must(storage.container.getValue("/clickhouse/tables/events/replicas/r1").getData() == "active", "r1 data == 'active'");
+    must(storage.container.getValue("/datastore/tables/events/replicas/r1").getData() == "active", "r1 data == 'active'");
     must(committed == script.size(), "every entry committed exactly once");
 
     lux_consensus_stats_t st{};
     lux_consensus_get_stats(chain, &st);
     must(st.blocks_accepted == script.size(), "quasar accepted every block");
 
-    std::printf("committed=%llu, quasar blocks_accepted=%llu, storage nodes under /clickhouse present\n",
+    std::printf("committed=%llu, quasar blocks_accepted=%llu, storage nodes under /datastore present\n",
                 static_cast<unsigned long long>(committed), static_cast<unsigned long long>(st.blocks_accepted));
 
     lux_chain_stop(chain);

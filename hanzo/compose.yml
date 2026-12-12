@@ -11,11 +11,15 @@ services:
       - datastore-logs:/var/log/datastore-server
       - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
       - ./config.xml:/etc/datastore-server/config.d/hanzo.xml:ro
+      - ./ha-quasar.xml:/etc/datastore-server/config.d/ha-quasar.xml:ro
     environment:
       DATASTORE_DB: hanzo
       DATASTORE_USER: hanzo
       DATASTORE_PASSWORD: ${DATASTORE_PASSWORD:-hanzo_dev}
       DATASTORE_DEFAULT_ACCESS_MANAGEMENT: 1
+      HANZO_HA_ENABLED: "1"
+      HANZO_HA_BACKEND: quasar
+      HANZO_HA_DATASTORE_AUTO_ELECT: "true"
     ulimits:
       nofile:
         soft: 262144
@@ -37,7 +41,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
-      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
+      HANZO_DATASTORE_DATASOURCE_URL: http://datastore:8123
     depends_on:
       - datastore
     restart: unless-stopped
