@@ -1,0 +1,2 @@
+datastore_add_executable (native_client_fuzzer native_client_fuzzer.cpp)
+target_link_libraries (native_client_fuzzer PRIVATE datastore_aggregate_functions dbms)

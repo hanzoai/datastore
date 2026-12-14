@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        > Make sure to check documentation https://clickhouse.com/docs/ first. If the question is concise and probably has a short answer, asking it in [community Slack](https://join.slack.com/t/clickhousedb/shared_invite/zt-1gh9ds7f4-PgDhJAaF8ad5RbWBAAjzFg) is probably the fastest way to find the answer. For more complicated questions, consider asking them on StackOverflow with "clickhouse" tag https://stackoverflow.com/questions/tagged/clickhouse
+        > Make sure to check documentation https://hanzo.ai/docs/ first. Try the [Datastore Wizard](https://wizard.hanzo.ai/) for answers grounded in existing Datastore issues and pull requests. If the question is concise and probably has a short answer, asking it in [community Slack](https://join.slack.com/t/datastoredb/shared_invite/zt-1gh9ds7f4-PgDhJAaF8ad5RbWBAAjzFg) is probably the fastest way to find the answer. For more complicated questions, consider asking them on StackOverflow with "datastore" tag https://stackoverflow.com/questions/tagged/datastore
   - type: textarea
     attributes:
       label: Company or project name

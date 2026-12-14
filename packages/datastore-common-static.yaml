@@ -1,4 +1,4 @@
-# package sources should be placed in ${PWD}/root
+# build-dir should be a link to the build directory
 # nfpm should run from the same directory with a config
 name: "datastore-common-static"
 description: |
@@ -29,14 +29,22 @@ suggests:
 - datastore-common-static-dbg
 
 contents:
-- src: root/usr/bin/datastore
+- src: build-dir/programs/stripped/bin/datastore
   dst: /usr/bin/datastore
-- src: root/usr/bin/datastore-extract-from-config
+  file_info:
+    mode: 0755
+- src: datastore
   dst: /usr/bin/datastore-extract-from-config
-- src: root/usr/share/bash-completion/completions
+  type: symlink
+- src: ../programs/bash-completion/completions/datastore*
   dst: /usr/share/bash-completion/completions
-- src: root/usr/share/datastore
-  dst: /usr/share/datastore
+  file_info:
+    mode: 0644
+# well-known Protobuf types, found by the server through `google_protos_path`
+- src: "../contrib/google-protobuf/src/google/protobuf/{any,api,descriptor,duration,empty,field_mask,source_context,struct,timestamp,type,wrappers}.proto"
+  dst: /usr/share/datastore/protos/google/protobuf
+  file_info:
+    mode: 0644
 # docs
 - src: ../AUTHORS
   dst: /usr/share/doc/datastore-common-static/AUTHORS

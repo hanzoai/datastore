@@ -32,9 +32,9 @@ REGISTER_FUNCTION(MultiFuzzyMatchAllIndices)
         "Usage example",
         "SELECT multiFuzzyMatchAllIndices('Datastore', 2, ['Datastore', 'ClckHouse', 'ClickHose', 'House']);",
         R"(
-┌─multiFuzzyMa⋯, 'House'])─┐
-│ [3,1,4,2]                │
-└──────────────────────────┘
+┌─multiFuzzyMatchAllIndices('Datastore', 2, ['Datastore', 'ClckHouse', 'ClickHose', 'House'])─┐
+│ [3,1,4,2]                                                                                     │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
         )"
     }
     };

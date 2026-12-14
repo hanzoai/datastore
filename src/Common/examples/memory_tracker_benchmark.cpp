@@ -2,7 +2,7 @@
 /// MemoryTracker hierarchy (Global -> User -> Process -> Thread).
 ///
 /// Usage:
-///   clickhouse-examples memory_tracker_benchmark
+///   datastore-examples memory_tracker_benchmark
 ///       [--threads N] [--ops N] [--size N]
 ///       [--mode pair|alloc-only|free-only|new-delete]
 ///
@@ -31,7 +31,7 @@
 #include <Common/MemoryTracker.h>
 #include <Common/Stopwatch.h>
 #include <Common/ThreadStatus.h>
-#include <Examples/clickhouse_examples.h>
+#include <Examples/datastore_examples.h>
 
 using namespace DB;
 

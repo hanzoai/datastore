@@ -38,9 +38,9 @@ REGISTER_FUNCTION(hasSubsequenceCaseInsensitiveUTF8)
         "Usage example",
         "SELECT hasSubsequenceCaseInsensitiveUTF8('Datastore - столбцовая система управления базами данных', 'СИСТЕМА');",
         R"(
-┌─hasSubsequen⋯ 'СИСТЕМА')─┐
-│                        1 │
-└──────────────────────────┘
+┌─hasSubsequenceCaseInsensitiveUTF8('Datastore - столбцовая система управления базами данных', 'СИСТЕМА')─┐
+│                                                                                                        1 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────┘
         )"
     }
     };

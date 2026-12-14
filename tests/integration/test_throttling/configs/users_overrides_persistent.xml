@@ -1,7 +1,0 @@
-<datastore>
-    <profiles>
-        <default>
-            <s3_disable_checksum>true</s3_disable_checksum>
-        </default>
-    </profiles>
-</datastore>

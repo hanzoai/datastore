@@ -19,6 +19,25 @@ option (ENABLE_DATASTORE_ALL "Enable all Datastore modes by default" ON)
 # https://presentations.hanzo.ai/matemarketing_2020/
 option (ENABLE_DATASTORE_GIT_IMPORT "A tool to analyze Git repositories" ${ENABLE_DATASTORE_ALL})
 
+# Three tools that are POSIX system administration and nothing else: `su` sets the user and group
+# ids and reads `/etc/passwd`, `docker-init` does the same plus `/etc/group`, and `install` creates
+# hard links and changes ownership. None has a Windows counterpart worth writing - the port there
+# covers `datastore-client` and `datastore-local`, which are not installed by `datastore install`.
+#
+# The server is *not* in this list: `datastore-local` links `datastore-server-lib`, so it has to
+# build regardless. The `server` mode itself cannot run on Windows (its startup goes through
+# `BaseDaemon`, which needs POSIX signals and `fork`), so `main.cpp` rejects it with a clear
+# message and the `datastore-server` alias is not installed there.
+option (ENABLE_DATASTORE_INSTALL "Install Datastore without .deb/.rpm/.tgz packages" ${ENABLE_DATASTORE_ALL})
+option (ENABLE_DATASTORE_SU "A tool similar to 'su'" ${ENABLE_DATASTORE_ALL})
+option (ENABLE_DATASTORE_DOCKER_INIT "Entrypoint for the official Docker image" ${ENABLE_DATASTORE_ALL})
+
+if (OS_WINDOWS)
+    set (ENABLE_DATASTORE_INSTALL OFF)
+    set (ENABLE_DATASTORE_SU OFF)
+    set (ENABLE_DATASTORE_DOCKER_INIT OFF)
+endif ()
+
 option (ENABLE_DATASTORE_KEEPER "Datastore alternative to ZooKeeper" ${ENABLE_DATASTORE_ALL})
 
 option (ENABLE_DATASTORE_KEEPER_CONVERTER "Util allows to convert ZooKeeper logs and snapshots into datastore-keeper snapshot" ${ENABLE_DATASTORE_ALL})
@@ -41,7 +60,7 @@ else()
     message(STATUS "Self-extracting executable: OFF")
 endif()
 
-if (ENABLE_DATASTORE_KEEPER_CONVERTER)
+if (ENABLE_DATASTORE_KEEPER_CONVERTER AND NOT OS_WINDOWS)
     message(STATUS "Datastore keeper-converter mode: ON")
 else()
     message(STATUS "Datastore keeper-converter mode: OFF")
@@ -53,7 +72,7 @@ else()
     message(STATUS "Datastore Keeper: OFF")
 endif()
 
-if (ENABLE_DATASTORE_KEEPER_CLIENT)
+if (ENABLE_DATASTORE_KEEPER_CLIENT AND NOT OS_WINDOWS)
     message(STATUS "Datastore keeper-client mode: ON")
 else()
     message(STATUS "Datastore keeper-client mode: OFF")
@@ -92,27 +111,36 @@ macro(datastore_program_add name)
     datastore_program_add_library(${name})
 endmacro()
 
-add_subdirectory (bash-completion)
 add_subdirectory (benchmark)
 add_subdirectory (check-marks)
 add_subdirectory (checksum-for-compressed-block)
 add_subdirectory (client)
 add_subdirectory (compressor)
 add_subdirectory (disks)
-add_subdirectory (docker-init)
+if (ENABLE_DATASTORE_DOCKER_INIT)
+    add_subdirectory (docker-init)
+endif ()
 add_subdirectory (extract-from-config)
 add_subdirectory (format)
 add_subdirectory (git-import)
-add_subdirectory (install)
+if (ENABLE_DATASTORE_INSTALL)
+    add_subdirectory (install)
+endif ()
 add_subdirectory (keeper-bench)
 add_subdirectory (keeper-data-dumper)
 add_subdirectory (keeper-utils)
 add_subdirectory (local)
+if (OS_LINUX)
+    add_subdirectory (metrics-agent)
+endif()
 add_subdirectory (obfuscator)
 add_subdirectory (oom-canary)
+add_subdirectory (packed-io)
 add_subdirectory (server)
 add_subdirectory (static-files-disk-uploader)
-add_subdirectory (su)
+if (ENABLE_DATASTORE_SU)
+    add_subdirectory (su)
+endif ()
 add_subdirectory (zookeeper-dump-tree)
 add_subdirectory (zookeeper-remove-by-list)
 if (ENABLE_DATASTORE_KEEPER_CONVERTER)
@@ -133,13 +161,48 @@ endif ()
 
 datastore_add_executable (datastore main.cpp)
 
-# A library that prevent usage of several functions from libc.
-if (ARCH_AMD64 AND OS_LINUX AND NOT OS_ANDROID)
+# A library that prevents usage of several functions from libc.
+# With musl, every executable already has it: see cmake/linux/default_libs.cmake.
+if (ARCH_AMD64 AND OS_LINUX AND NOT OS_ANDROID AND NOT USE_MUSL)
     set (HARMFUL_LIB harmful)
 endif ()
 
 target_link_libraries (datastore PRIVATE datastore_common_io ${HARMFUL_LIB})
 target_include_directories (datastore PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+
+# Place the functions that run at startup next to each other, in the order of their first execution. With a cold
+# page cache, the startup then reads a small contiguous part of the code instead of faulting in pages all over it.
+# The link of the binary traces the functions that it executes at startup and in a few common queries, and links it
+# again in their order (`utils/startup-symbol-order/link.py`), so the build must be able to run the binary.
+# The release builds of CI enable it: with ThinLTO, the second link takes the native objects from the cache.
+option (ENABLE_STARTUP_SYMBOL_ORDER_TRACING "Trace the functions that run at startup and place them next to each other" OFF)
+if (ENABLE_STARTUP_SYMBOL_ORDER_TRACING)
+    if (NOT OS_LINUX OR NOT CMAKE_HOST_SYSTEM_NAME STREQUAL CMAKE_SYSTEM_NAME OR NOT CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL CMAKE_SYSTEM_PROCESSOR)
+        message (FATAL_ERROR "ENABLE_STARTUP_SYMBOL_ORDER_TRACING runs the binary during the link, which needs a build for Linux on the platform that it is for")
+    endif ()
+    set (STARTUP_SYMBOL_ORDER_FILE "${CMAKE_CURRENT_BINARY_DIR}/startup_symbol_order.txt")
+    set (STARTUP_SYMBOL_ORDER_DIR "${Datastore_SOURCE_DIR}/utils/startup-symbol-order")
+    set_property (TARGET datastore PROPERTY CXX_LINKER_LAUNCHER "${STARTUP_SYMBOL_ORDER_DIR}/link.py" "${STARTUP_SYMBOL_ORDER_FILE}")
+    target_link_options (datastore PRIVATE
+        "LINKER:--symbol-ordering-file=${STARTUP_SYMBOL_ORDER_FILE}"
+        "LINKER:--no-warn-symbol-ordering")
+    set_property (TARGET datastore APPEND PROPERTY LINK_DEPENDS
+        "${STARTUP_SYMBOL_ORDER_DIR}/link.py" "${STARTUP_SYMBOL_ORDER_DIR}/generate.py" "${STARTUP_SYMBOL_ORDER_DIR}/first_execution.py")
+    # `link.py` writes the list during the link: declare it as an output of the link, not as an input.
+    add_custom_command (TARGET datastore POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E true
+        BYPRODUCTS "${STARTUP_SYMBOL_ORDER_FILE}"
+        VERBATIM)
+endif ()
+
+# Start `.text` at a multiple of 2 MiB, so that a change of the size of the read-only data in front of it
+# does not move the code relative to the 2 MiB boundaries (see `text_alignment.ld`).
+# The linker script relies on `lld`. Sanitizer and coverage builds are not used to measure performance.
+if (OS_LINUX AND (ARCH_AMD64 OR ARCH_AARCH64) AND LINKER_IS_LLD AND NOT SANITIZE AND NOT SANITIZE_COVERAGE AND NOT WITH_COVERAGE)
+    target_sources (datastore PRIVATE text_alignment.S)
+    target_link_options (datastore PRIVATE "LINKER:-T,${CMAKE_CURRENT_SOURCE_DIR}/text_alignment.ld")
+    set_property (TARGET datastore APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/text_alignment.ld")
+endif ()
 
 if (ENABLE_DATASTORE_KEEPER)
     datastore_target_link_split_lib(datastore keeper)
@@ -150,19 +213,28 @@ endif()
 if (ENABLE_DATASTORE_KEEPER_CLIENT)
     datastore_target_link_split_lib(datastore keeper-client)
 endif()
-datastore_target_link_split_lib(datastore install)
+if (ENABLE_DATASTORE_INSTALL)
+    datastore_target_link_split_lib(datastore install)
+endif ()
 
 macro(datastore_program_alias alias)
-    message(STATUS "Adding alias ${alias}")
-    add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore ${alias})
-    install (FILES "${CMAKE_CURRENT_BINARY_DIR}/${alias}" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
+    if (NOT OS_WINDOWS)
+        message(STATUS "Adding alias ${alias}")
+        add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore ${alias})
+    endif ()
 endmacro()
 
 set (DATASTORE_BUNDLE)
-function(datastore_program_install name lib_name)
+function(datastore_program_link name lib_name)
     datastore_target_link_split_lib(datastore ${lib_name})
-    add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore ${name})
-    install (FILES "${CMAKE_CURRENT_BINARY_DIR}/${name}" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
+    # On Windows the symlink aliases are skipped: a symlink to bare `datastore` does not resolve
+    # (the binary is `datastore.exe`), and an extensionless file is not executable there anyway.
+    # The Windows entry points are `datastore.exe <mode>`, or a copy of the binary named
+    # `datastore-<mode>.exe` - `main.cpp` reads the mode from `argv[0]` with the directory and
+    # the `.exe` suffix stripped.
+    if (NOT OS_WINDOWS)
+        add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore ${name})
+    endif ()
 
     foreach(alias ${ARGN})
         datastore_program_alias(${alias})
@@ -173,39 +245,52 @@ if (ENABLE_DATASTORE_SELF_EXTRACTING)
     list(APPEND DATASTORE_BUNDLE self-extracting)
 endif ()
 
-datastore_program_install(datastore-benchmark benchmark)
-datastore_program_install(datastore-check-marks check-marks)
-datastore_program_install(datastore-checksum-for-compressed-block checksum-for-compressed-block)
-datastore_program_install(datastore-client client chc)
-datastore_program_install(datastore-compressor compressor)
-datastore_program_install(datastore-disks disks)
-datastore_program_install(datastore-docker-init docker-init)
-datastore_program_install(datastore-extract-from-config extract-from-config)
-datastore_program_install(datastore-format format)
-datastore_program_install(datastore-git-import git-import)
-datastore_program_install(datastore-local local chl ch)
-datastore_program_install(datastore-obfuscator obfuscator)
-datastore_program_install(datastore-oom-canary oom-canary)
-datastore_program_install(datastore-server server)
-datastore_program_install(datastore-static-files-disk-uploader static-files-disk-uploader)
-datastore_program_install(datastore-su su)
-datastore_program_install(datastore-zookeeper-dump-tree zookeeper-dump-tree)
-datastore_program_install(datastore-zookeeper-remove-by-list zookeeper-remove-by-list)
+datastore_program_link(datastore-benchmark benchmark)
+datastore_program_link(datastore-check-marks check-marks)
+datastore_program_link(datastore-checksum-for-compressed-block checksum-for-compressed-block)
+datastore_program_link(datastore-client client chc)
+datastore_program_link(datastore-compressor compressor)
+datastore_program_link(datastore-disks disks)
+if (ENABLE_DATASTORE_DOCKER_INIT)
+    datastore_program_link(datastore-docker-init docker-init)
+endif ()
+datastore_program_link(datastore-extract-from-config extract-from-config)
+datastore_program_link(datastore-format format)
+if (NOT OS_WINDOWS)
+    datastore_program_link(datastore-git-import git-import)
+endif ()
+datastore_program_link(datastore-local local chl ch)
+datastore_program_link(datastore-obfuscator obfuscator)
+datastore_program_link(datastore-oom-canary oom-canary)
+datastore_program_link(datastore-packed-io packed-io)
+if (OS_WINDOWS)
+    # The server does not run on Windows (see the comment at the top of this file), so only link
+    # `datastore-server-lib` (`datastore-local` needs it) without creating the alias.
+    datastore_target_link_split_lib(datastore server)
+else ()
+    datastore_program_link(datastore-server server)
+endif ()
+datastore_program_link(datastore-static-files-disk-uploader static-files-disk-uploader)
+if (ENABLE_DATASTORE_SU)
+    datastore_program_link(datastore-su su)
+endif ()
+datastore_program_link(datastore-zookeeper-dump-tree zookeeper-dump-tree)
+datastore_program_link(datastore-zookeeper-remove-by-list zookeeper-remove-by-list)
 
 if (TARGET ch_contrib::nuraft)
-    datastore_program_install(datastore-keeper-data-dumper keeper-data-dumper)
-    datastore_program_install(datastore-keeper-utils keeper-utils)
+    datastore_program_link(datastore-keeper-data-dumper keeper-data-dumper)
+    datastore_program_link(datastore-keeper-utils keeper-utils)
 endif ()
 
 if (TARGET ch_contrib::rapidjson AND TARGET ch_contrib::nuraft)
-    datastore_program_install(datastore-keeper-bench keeper-bench)
+    datastore_program_link(datastore-keeper-bench keeper-bench)
 endif ()
 
 if (ENABLE_DATASTORE_KEEPER)
-    if (NOT BUILD_STANDALONE_KEEPER)
+    # `Keeper` uses `BaseDaemon` and cannot run on Windows. Keep building its libraries when needed,
+    # but do not create the multi-call `datastore-keeper` alias there.
+    if (NOT BUILD_STANDALONE_KEEPER AND NOT OS_WINDOWS)
         add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore datastore-keeper)
-        install (FILES "${CMAKE_CURRENT_BINARY_DIR}/datastore-keeper" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
-        datastore_make_empty_debug_info_for_nfpm(TARGET datastore BINARY datastore-keeper DESTINATION_DIR ${CMAKE_CURRENT_BINARY_DIR}/../${SPLIT_DEBUG_SYMBOLS_DIR})
     endif()
 
     # otherwise we don't build keeper
@@ -213,14 +298,12 @@ if (ENABLE_DATASTORE_KEEPER)
         list(APPEND DATASTORE_BUNDLE datastore-keeper)
     endif()
 endif ()
-if (ENABLE_DATASTORE_KEEPER_CONVERTER)
+if (ENABLE_DATASTORE_KEEPER_CONVERTER AND NOT OS_WINDOWS)
     add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore datastore-keeper-converter)
-    install (FILES "${CMAKE_CURRENT_BINARY_DIR}/datastore-keeper-converter" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
 endif ()
-if (ENABLE_DATASTORE_KEEPER_CLIENT)
+if (ENABLE_DATASTORE_KEEPER_CLIENT AND NOT OS_WINDOWS)
     if (NOT BUILD_STANDALONE_KEEPER)
         add_custom_command (TARGET datastore POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink datastore datastore-keeper-client)
-        install (FILES "${CMAKE_CURRENT_BINARY_DIR}/datastore-keeper-client" DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
     endif ()
 endif ()
 
@@ -228,6 +311,8 @@ add_custom_target (datastore-bundle ALL DEPENDS ${DATASTORE_BUNDLE})
 
 if (USE_BINARY_HASH)
     add_dependencies(datastore hash-binary)
+    # The section for the hash is reserved at link time and filled in place by `hash-binary --write-section`.
+    target_sources(datastore PRIVATE binary_hash_section.S)
 
     # When cross-compiling, use the native-built hash-binary; otherwise use the regular build output
     if (CMAKE_CROSSCOMPILING)
@@ -237,8 +322,8 @@ if (USE_BINARY_HASH)
     endif()
 
     add_custom_command(TARGET datastore POST_BUILD
-        COMMAND ${HASH_BINARY_PATH} datastore > hash 2> /dev/null
-        COMMENT "Computing hash of datastore binary" VERBATIM)
+        COMMAND ${HASH_BINARY_PATH} --write-section datastore > hash 2> /dev/null
+        COMMENT "Writing hash of datastore binary to section '.datastore.hash'" VERBATIM)
 
     if (NOT CMAKE_CROSSCOMPILING)
         add_custom_command(TARGET datastore POST_BUILD
@@ -247,10 +332,6 @@ if (USE_BINARY_HASH)
             COMMAND ${CMAKE_COMMAND} -E rm hash.verify
             COMMENT "Verifying hash-binary output matches datastore hash-binary" VERBATIM)
     endif()
-
-    add_custom_command(TARGET datastore POST_BUILD
-        COMMAND ${OBJCOPY_PATH} --add-section .datastore.hash=hash datastore
-        COMMENT "Adding section '.datastore.hash' to datastore binary" VERBATIM)
 endif()
 
 if (CHECK_LARGE_OBJECT_SIZES)
@@ -260,9 +341,6 @@ endif ()
 
 if (SPLIT_DEBUG_SYMBOLS)
     datastore_split_debug_symbols(TARGET datastore DESTINATION_DIR ${CMAKE_CURRENT_BINARY_DIR}/${SPLIT_DEBUG_SYMBOLS_DIR} BINARY_PATH datastore)
-else()
-    datastore_make_empty_debug_info_for_nfpm(TARGET datastore BINARY datastore DESTINATION_DIR ${CMAKE_CURRENT_BINARY_DIR}/${SPLIT_DEBUG_SYMBOLS_DIR})
-    install (TARGETS datastore RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT datastore)
 endif()
 
 if (BUILD_STRIPPED_BINARY)
@@ -273,17 +351,10 @@ if (BUILD_STRIPPED_BINARY)
 endif()
 
 if (ENABLE_TESTS)
-    set (DATASTORE_UNIT_TESTS_TARGETS unit_tests_dbms)
+    set (DATASTORE_UNIT_TESTS_TARGETS unit_tests_dbms unit_tests_wyrd)
     add_custom_target (datastore-tests ALL DEPENDS ${DATASTORE_UNIT_TESTS_TARGETS})
     add_dependencies(datastore-bundle datastore-tests)
 endif()
-
-if (TARGET ch_contrib::protobuf)
-    get_property(google_proto_files TARGET ch_contrib::protobuf PROPERTY google_proto_files)
-    foreach (proto_file IN LISTS google_proto_files)
-        install(FILES ${proto_file} DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/datastore/protos/google/protobuf)
-    endforeach()
-endif ()
 
 # FIXME: This should be at the end, to avoid using symbols from chdig if there
 # are the same in one of contribs (the problem was with lz4)
@@ -292,15 +363,4 @@ if (TARGET ch_rust::chdig)
 
     datastore_program_alias(datastore-chdig)
     datastore_program_alias(chdig)
-else()
-    message(STATUS "Adding dummy chdig targets (for nfpm)")
-    foreach (chdig_path ${CMAKE_BINARY_DIR}/chdig ${CMAKE_BINARY_DIR}/datastore-chdig)
-        file(GENERATE OUTPUT ${chdig_path} CONTENT "#!/usr/bin/env sh\necho chdig is not enabled in this Datastore build >&2 && exit 1\n")
-        install(FILES ${chdig_path}
-            DESTINATION ${CMAKE_INSTALL_BINDIR}
-            PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
-                        GROUP_READ GROUP_EXECUTE
-                        WORLD_READ WORLD_EXECUTE
-        )
-    endforeach()
 endif ()

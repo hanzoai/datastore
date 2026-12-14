@@ -1,9 +1,10 @@
-# package sources should be placed in ${PWD}/root
+# build-dir should be a link to the build directory
 # nfpm should run from the same directory with a config
 name: "datastore-keeper"
 description: |
-  Static datastore-keeper binary
-    A stand-alone datastore-keeper package
+  Datastore Keeper
+    A ZooKeeper-compatible coordination service without the Datastore server.
+    The datastore-keeper program is the datastore binary of datastore-common-static.
 
 
 #
@@ -24,21 +25,30 @@ deb:
 # Package specific content
 conflicts:
 - datastore-server
-suggests:
-- datastore-keeper-dbg
+
+overrides:
+  deb:
+    depends:
+    - datastore-common-static (= ${DATASTORE_VERSION_STRING})
+  rpm:
+    depends:
+    - datastore-common-static = ${DATASTORE_VERSION_STRING}
 
 contents:
-- src: root/etc/datastore-keeper/keeper_config.xml
+- src: ../programs/keeper/keeper_config.xml
   dst: /etc/datastore-keeper/keeper_config.xml
   type: config|noreplace
+  file_info:
+    mode: 0644
 - src: datastore-keeper.service
   dst: /lib/systemd/system/datastore-keeper.service
-- src: root/usr/bin/datastore-keeper
+- src: datastore
   dst: /usr/bin/datastore-keeper
-- src: datastore-keeper
+  type: symlink
+- src: datastore
   dst: /usr/bin/datastore-keeper-client
   type: symlink
-- src: datastore-keeper
+- src: datastore
   dst: /usr/bin/datastore-keeper-converter
   type: symlink
 # docs

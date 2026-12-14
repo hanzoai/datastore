@@ -1,8 +1,8 @@
 #include <Core/SettingsChangesHistory.h>
 
-#include <Core/SettingsEnums.h>
-
 #include <Common/Exception.h>
+
+#include <optional>
 
 namespace DB
 {
@@ -12,22 +12,13 @@ namespace ErrorCodes
     extern const int LOGICAL_ERROR;
 }
 
-static void addSettingsChanges(
-    VersionToSettingsChangesMap & settings_changes_history,
-    std::string_view version,
-    SettingsChangesHistory::SettingsChanges && changes)
+void addSettingChangesHistory(
+    VersionToSettingsChangesMap & history,
+    std::string_view setting_name,
+    std::initializer_list<SettingsChangesHistory::SettingChangeRecord> records)
 {
-    /// Forbid duplicate versions
-    auto [_, inserted] = settings_changes_history.emplace(DatastoreVersion(version), std::move(changes));
-    if (!inserted)
-        throw Exception{ErrorCodes::LOGICAL_ERROR, "Detected duplicate version '{}'", DatastoreVersion(version).toString()};
-}
-
-const VersionToSettingsChangesMap & getSettingsChangesHistory()
-{
-    static VersionToSettingsChangesMap settings_changes_history;
-    static std::once_flag initialized_flag;
-    std::call_once(initialized_flag, [&]
+    std::optional<DatastoreVersion> newer_version;
+    for (const auto & record : records)
     {
         // clang-format off
         /// History of settings changes that controls some backward incompatible changes
@@ -110,6 +101,13 @@ const VersionToSettingsChangesMap & getSettingsChangesHistory()
             {"use_constant_folding_in_index_analysis", false, false, "New setting to fold partition-level constants into the filter predicate per part during MergeTree index analysis, improving pruning for filters whose branches depend on partition values."},
             {"join_runtime_filter_size_from_hash_table_stats", false, true, "Use hash table size statistics collected from previous executions to size the JOIN runtime filter. When disabled, fall back to the fixed `join_runtime_bloom_filter_bytes`."},
         });
+        DatastoreVersion version(record.version);
+        if (newer_version && version >= *newer_version)
+            throw Exception(
+                ErrorCodes::LOGICAL_ERROR,
+                "The history of setting '{}' must list each version once, newest first, but '{}' follows '{}'",
+                setting_name, version.toString(), newer_version->toString());
+        newer_version = version;
 
         addSettingsChanges(settings_changes_history, "26.6",
         {
@@ -1644,6 +1642,9 @@ const VersionToSettingsChangesMap & getMergeTreeSettingsChangesHistory()
     });
 
     return merge_tree_settings_changes_history;
+        history[version].push_back(
+            {String(setting_name), record.previous_value, record.new_value, String(record.reason), record.compatibility_mode});
+    }
 }
 
 }

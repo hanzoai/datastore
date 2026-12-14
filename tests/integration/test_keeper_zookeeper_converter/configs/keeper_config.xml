@@ -4,8 +4,9 @@
 
         <tcp_port>9181</tcp_port>
         <server_id>1</server_id>
-        <log_storage_path>/var/lib/clickhouse/coordination/logs</log_storage_path>
-        <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+        <log_storage_path>/var/lib/datastore/coordination/logs</log_storage_path>
+        <snapshot_storage_path>/var/lib/datastore/coordination/snapshots</snapshot_storage_path>
+        <data_storage_path>/var/lib/datastore/coordination/data</data_storage_path>
 
         <coordination_settings>
             <operation_timeout_ms>30000</operation_timeout_ms>

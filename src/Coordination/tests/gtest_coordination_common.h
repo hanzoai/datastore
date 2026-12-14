@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include <base/datastoreGetEnv.h>
 
 #if USE_NURAFT
 
@@ -32,6 +33,7 @@ namespace DB::CoordinationSetting
     extern const CoordinationSettingsNonZeroUInt64 rotate_log_storage_interval;
     extern const CoordinationSettingsUInt64 reserved_log_items;
     extern const CoordinationSettingsUInt64 snapshot_distance;
+    extern const CoordinationSettingsMilliseconds nuraft_snapshot_sync_ctx_timeout_ms;
 }
 
 namespace fs = std::filesystem;
@@ -64,7 +66,7 @@ public:
     bool use_lsmt_storage = false;
 
     /// A fully-operational fixture context (logs already preprocessed).
-    DB::KeeperContextPtr makeKeeperContext(std::shared_ptr<DB::CoordinationSettings> settings = nullptr) const
+    [[nodiscard]] DB::KeeperContextPtr makeKeeperContext(std::shared_ptr<DB::CoordinationSettings> settings = nullptr) const
     {
         auto context = ::makeKeeperContext(use_lsmt_storage, std::move(settings));
         context->setLocalLogsPreprocessed();
@@ -75,7 +77,7 @@ public:
     {
         Poco::AutoPtr<Poco::ConsoleChannel> channel(new Poco::ConsoleChannel(std::cerr));
         Poco::Logger::root().setChannel(channel);
-        const char * log_level = std::getenv("TEST_LOG_LEVEL"); // NOLINT(concurrency-mt-unsafe)
+        const char * log_level = datastoreGetEnv("TEST_LOG_LEVEL");
         Poco::Logger::root().setLevel(log_level ? log_level : "none");
         keeper_context = makeKeeperContext();
     }

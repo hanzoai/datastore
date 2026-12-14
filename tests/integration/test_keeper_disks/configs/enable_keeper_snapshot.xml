@@ -44,6 +44,7 @@
         </coordination_settings>
 
         <!-- DISK DEFINITION PLACEHOLDER -->
+        <data_storage_path>/var/lib/datastore/coordination/data</data_storage_path>
 
         <raft_configuration>
             <server>

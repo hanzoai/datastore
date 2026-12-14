@@ -16,9 +16,6 @@ datastore_program_add(local)
 
 target_link_libraries(datastore-local-lib PRIVATE datastore-server-lib)
 
-if (TARGET ch_rust::skim)
-    target_link_libraries(datastore-local-lib PRIVATE ch_rust::skim)
-endif()
 if (TARGET ch_contrib::azure_sdk)
     target_link_libraries(datastore-local-lib PRIVATE ch_contrib::azure_sdk)
 endif()

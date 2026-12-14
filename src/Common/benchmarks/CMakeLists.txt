@@ -1,29 +1,43 @@
-datastore_add_executable(integer_hash_tables_and_hashes integer_hash_tables_and_hashes.cpp orc_string_dictionary.cpp)
-target_link_libraries (integer_hash_tables_and_hashes PRIVATE
-    ch_contrib::gbenchmark_all
-    dbms
-    ch_contrib::abseil_swiss_tables
-    ch_contrib::sparsehash
-    ch_contrib::wyhash
-    ch_contrib::farmhash
-    ch_contrib::xxHash)
+datastore_add_microbenchmark(integer_hash_tables_and_hashes
+    SOURCES integer_hash_tables_and_hashes.cpp
+    LIBRARIES
+        datastore_common_io
+        ch_contrib::wyhash
+        ch_contrib::farmhash
+        ch_contrib::xxHash)
 
-datastore_add_executable(orc_string_dictionary orc_string_dictionary.cpp)
-target_link_libraries (orc_string_dictionary PRIVATE
-    ch_contrib::gbenchmark_all
-    dbms)
+datastore_add_microbenchmark(orc_string_dictionary
+    SOURCES orc_string_dictionary.cpp
+    LIBRARIES common)
 
-datastore_add_executable(benchmark_radix_sort radix_sort.cpp)
-target_link_libraries (benchmark_radix_sort PRIVATE
-    ch_contrib::gbenchmark_all
-    dbms)
+datastore_add_microbenchmark(benchmark_radix_sort
+    SOURCES radix_sort.cpp
+    LIBRARIES dbms)
 
-datastore_add_executable(wrap_in_nullable wrap_in_nullable.cpp)
-target_link_libraries (wrap_in_nullable PRIVATE
-    ch_contrib::gbenchmark_all
-    dbms)
+datastore_add_microbenchmark(wrap_in_nullable
+    SOURCES wrap_in_nullable.cpp
+    LIBRARIES dbms)
 
-datastore_add_executable(profile_events profile_events.cpp)
-target_link_libraries (profile_events PRIVATE
-    ch_contrib::gbenchmark_all
-    dbms)
+datastore_add_microbenchmark(profile_events
+    SOURCES profile_events.cpp
+    LIBRARIES datastore_common_io)
+
+datastore_add_microbenchmark(benchmark_stack_trace
+    SOURCES stack_trace.cpp
+    LIBRARIES datastore_common_io)
+
+datastore_add_microbenchmark(benchmark_sched_getcpu
+    SOURCES sched_getcpu.cpp
+    LIBRARIES ${CMAKE_DL_LIBS})
+
+datastore_add_microbenchmark(benchmark_sip_hash_strings
+    SOURCES sip_hash_strings.cpp
+    LIBRARIES datastore_common_io)
+
+datastore_add_microbenchmark(benchmark_thread_pool
+    SOURCES thread_pool.cpp
+    LIBRARIES dbms)
+
+datastore_add_microbenchmark(benchmark_time_shared_scheduler
+    SOURCES time_shared_scheduler.cpp
+    LIBRARIES dbms)

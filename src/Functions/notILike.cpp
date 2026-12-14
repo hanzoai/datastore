@@ -36,9 +36,9 @@ notILike(haystack, pattern[, escape_character])
         "Usage example",
         "SELECT notILike('Datastore', '%house%');",
         R"(
-┌─notILike('Cl⋯ '%house%')─┐
-│                        0 │
-└──────────────────────────┘
+┌─notILike('Datastore', '%house%')─┐
+│                                 0 │
+└───────────────────────────────────┘
         )"
     }
     };

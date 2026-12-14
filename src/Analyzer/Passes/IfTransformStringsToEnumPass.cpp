@@ -2,7 +2,6 @@
 
 #include <Analyzer/ConstantNode.h>
 #include <Analyzer/FunctionNode.h>
-#include <Analyzer/IQueryTreeNode.h>
 #include <Analyzer/InDepthQueryTreeVisitor.h>
 #include <Analyzer/Utils.h>
 #include <Core/Settings.h>
@@ -37,7 +36,7 @@ auto getDataEnumType(const std::set<std::string> & string_values)
     for (const auto & value : string_values)
         enum_values.emplace_back(value, number++);
 
-    return std::make_shared<EnumType>(std::move(enum_values));
+    return make_intrusive<EnumType>(std::move(enum_values));
 }
 
 DataTypePtr getEnumType(const std::set<std::string> & string_values)
@@ -83,7 +82,7 @@ void changeTransformArguments(
     auto & array_to = arguments[2];
     auto & default_value = arguments[3];
 
-    array_to = foldConstantCast(createCastFunction(array_to, std::make_shared<DataTypeArray>(result_type), context));
+    array_to = foldConstantCast(createCastFunction(array_to, make_intrusive<DataTypeArray>(result_type), context));
     default_value = foldConstantCast(createCastFunction(default_value, std::move(result_type), context));
 
     auto transform_resolver = FunctionFactory::instance().get("transform", context);

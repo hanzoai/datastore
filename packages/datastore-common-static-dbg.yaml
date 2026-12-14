@@ -1,4 +1,4 @@
-# package sources should be placed in ${PWD}/root
+# build-dir should be a link to the build directory
 # nfpm should run from the same directory with a config
 name: "datastore-common-static-dbg"
 description: |
@@ -26,8 +26,10 @@ conflicts:
 - datastore-common-dbg
 
 contents:
-- src: root/usr/lib/debug/usr/bin/datastore.debug
+- src: build-dir/programs/stripped/lib/debug/bin/datastore.debug
   dst: /usr/lib/debug/usr/bin/datastore.debug
+  file_info:
+    mode: 0644
 # docs
 - src: ../AUTHORS
   dst: /usr/share/doc/datastore-common-static-dbg/AUTHORS

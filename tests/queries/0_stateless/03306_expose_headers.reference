@@ -1,2 +1,2 @@
-< Access-Control-Expose-Headers: X-Datastore-Query-Id,X-Datastore-Summary,X-Datastore-Server-Display-Name,X-Datastore-Format,X-Datastore-Timezone,X-Datastore-Exception-Code,X-Datastore-Exception-Tag
+< Access-Control-Expose-Headers: X-Datastore-Query-Id,X-Datastore-Summary,X-Datastore-Progress,X-Datastore-Server-Display-Name,X-Datastore-Format,X-Datastore-Format-Content-Type,X-Datastore-Timezone,X-Datastore-Exception-Code,X-Datastore-Exception-Tag,Content-Disposition
 < X-Datastore-Format: JSONEachRowWithProgress

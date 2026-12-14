@@ -1,4 +1,5 @@
 #include <Formats/PNGTerminalOutput.h>
+#include <base/datastoreGetEnv.h>
 
 #if USE_SIMDUTF
 
@@ -40,13 +41,13 @@ namespace
 
     bool envEquals(const char * name, const char * value)
     {
-        const char * actual = std::getenv(name); // NOLINT(concurrency-mt-unsafe): terminal detection happens once at output time.
+        const char * actual = datastoreGetEnv(name);
         return actual != nullptr && 0 == std::strcmp(actual, value);
     }
 
     bool envIsSet(const char * name)
     {
-        return std::getenv(name) != nullptr; // NOLINT(concurrency-mt-unsafe): terminal detection happens once at output time.
+        return datastoreGetEnv(name) != nullptr;
     }
 
     bool detectITerm()
@@ -67,7 +68,7 @@ namespace
     {
         /// There is no reliable environment-only way to detect Sixel support, so this is best-effort
         /// for a few terminals that are known to support it and advertise themselves via `TERM`.
-        const char * term = std::getenv("TERM"); // NOLINT(concurrency-mt-unsafe): terminal detection happens once at output time.
+        const char * term = datastoreGetEnv("TERM");
         if (term == nullptr)
             return false;
         std::string_view t(term);

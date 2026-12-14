@@ -4,8 +4,9 @@
 
         <tcp_port>9181</tcp_port>
         <server_id>3</server_id>
-        <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
-        <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+        <log_storage_path>/var/lib/datastore/coordination/log</log_storage_path>
+        <snapshot_storage_path>/var/lib/datastore/coordination/snapshots</snapshot_storage_path>
+        <data_storage_path>/var/lib/datastore/coordination/data</data_storage_path>
         <four_letter_word_allow_list>*</four_letter_word_allow_list>
 
         <coordination_settings>
