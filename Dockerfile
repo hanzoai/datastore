@@ -5,7 +5,7 @@
 # rename artifact — the global rebrand rewrote the upstream package host into it,
 # so the Dockerfile reads as if a repo exists and the build only discovers
 # otherwise at `apt-get install`. Until we run a package repo, source is the ONLY
-# path that yields OUR 26.7 rather than somebody else's binary, so this is the
+# path that yields OUR build rather than somebody else's binary, so this is the
 # one builder the pipeline uses. docker/server/* is left alone: it is upstream
 # machinery for a distribution channel we do not operate, and rewriting it would
 # just conflict on the next upstream merge.
@@ -15,12 +15,12 @@
 #
 # Versions are pinned to what ci/docker/fasttest/Dockerfile provisions, because
 # that is the toolchain this tree is actually known to compile under:
-# cmake/tools.cmake hard-fails below clang 21, and the Rust contribs want the
+# cmake/tools.cmake hard-fails below clang 22, and the Rust contribs want the
 # exact pinned nightly. Bump these together with that file, never alone.
 
 ARG UBUNTU_VERSION=24.04
-ARG LLVM_VERSION=21
-ARG RUST_TOOLCHAIN=nightly-2026-03-22
+ARG LLVM_VERSION=23
+ARG RUST_TOOLCHAIN=nightly-2026-11-02
 
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
