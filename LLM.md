@@ -89,7 +89,7 @@ cd hanzo && docker compose up
 
 ## Upstream Sync
 
-Automated via `.hanzo/workflows/upstream-sync.yml` (weekly, Mon 06:00 UTC, plus
+Automated via `.github/workflows/upstream-sync.yml` (weekly, Mon 06:00 UTC, plus
 `workflow_dispatch`). The workflow fetches `upstream/master`, merges it onto an
 `upstream-sync/<upstream-commit>` branch, and opens a `WIP:` pull request on
 git.hanzo.ai — it never auto-merges. On conflict the merge commit is pushed with
@@ -98,6 +98,9 @@ branch after the upstream commit makes a re-run on an unchanged upstream head a
 no-op rather than a duplicate proposal.
 
 There is exactly one upstream sync workflow. Do not add a second.
+
+Merge a sync pull request with a merge commit, never squash or rebase: the second
+parent is the merge base of the next sync.
 
 Net-new product files live under `hanzo/` (disjoint from upstream, so most syncs
 land clean). White-labeling that edits upstream files in place — `docker/server/`,
