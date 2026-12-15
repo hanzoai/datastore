@@ -147,15 +147,15 @@ int main()
 
     // --- a realistic ReplicatedMergeTree coordination sequence (each quorum-final) ---
     const std::vector<Coordination::ZooKeeperRequestPtr> script = {
-        createReq("/clickhouse", ""),
-        createReq("/clickhouse/tables", ""),
-        createReq("/clickhouse/tables/events", ""),
-        createReq("/clickhouse/tables/events/replicas", ""),
-        createReq("/clickhouse/tables/events/replicas/r1", "active"),
-        createReq("/clickhouse/tables/events/block_numbers", "0"),
-        setReq("/clickhouse/tables/events/block_numbers", "1"),
-        setReq("/clickhouse/tables/events/block_numbers", "2"),
-        createReq("/clickhouse/tables/events/leader_election", "r1"),
+        createReq("/datastore", ""),
+        createReq("/datastore/tables", ""),
+        createReq("/datastore/tables/events", ""),
+        createReq("/datastore/tables/events/replicas", ""),
+        createReq("/datastore/tables/events/replicas/r1", "active"),
+        createReq("/datastore/tables/events/block_numbers", "0"),
+        setReq("/datastore/tables/events/block_numbers", "1"),
+        setReq("/datastore/tables/events/block_numbers", "2"),
+        createReq("/datastore/tables/events/leader_election", "r1"),
     };
     for (const auto & req : script)
     {
@@ -172,16 +172,16 @@ int main()
 
     // --- the REAL KeeperStorage must reflect the consensus-committed log ---
     auto & storage = state_machine->getStorageUnsafe();
-    must(storage.container.contains("/clickhouse/tables/events/replicas/r1"), "replica r1 present");
-    must(storage.container.contains("/clickhouse/tables/events/leader_election"), "leader_election present");
-    must(storage.container.getValue("/clickhouse/tables/events/block_numbers").getData() == "2",
+    must(storage.container.contains("/datastore/tables/events/replicas/r1"), "replica r1 present");
+    must(storage.container.contains("/datastore/tables/events/leader_election"), "leader_election present");
+    must(storage.container.getValue("/datastore/tables/events/block_numbers").getData() == "2",
          "block_numbers == '2' (both SETs applied in order)");
 
     // --- safety: a sub-quorum request (3 < α votes) does NOT commit ---
-    auto sub = coordinate(setReq("/clickhouse/tables/events/block_numbers", "3"), /*n_votes=*/3);
+    auto sub = coordinate(setReq("/datastore/tables/events/block_numbers", "3"), /*n_votes=*/3);
     must(sub.committed == 0, "sub-quorum request does NOT commit (no >2/3-stake cert)");
     must(engine.lastCommittedIndex() == script.size(), "committed index unchanged after sub-quorum");
-    must(storage.container.getValue("/clickhouse/tables/events/block_numbers").getData() == "2",
+    must(storage.container.getValue("/datastore/tables/events/block_numbers").getData() == "2",
          "block_numbers still '2' (the sub-quorum SET was not applied)");
 
     std::printf("committed %zu entries via quorum cert; sub-quorum rejected; storage OK\n", commit_log.size());

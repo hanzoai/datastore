@@ -1600,7 +1600,7 @@
 
     <!-- Directory used to keep configuration files of executable UDFs created dynamically by drivers. -->
     <!-- It is automatically watched by the executable functions loader. -->
-    <!-- <dynamic_user_defined_executable_functions_path>/var/lib/clickhouse/dynamic_user_defined_executable_functions/</dynamic_user_defined_executable_functions_path> -->
+    <!-- <dynamic_user_defined_executable_functions_path>/var/lib/datastore/dynamic_user_defined_executable_functions/</dynamic_user_defined_executable_functions_path> -->
 
     <!-- Path in ZooKeeper to store user-defined SQL functions created by the command CREATE FUNCTION.
      If not specified they will be stored locally. -->

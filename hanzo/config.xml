@@ -40,6 +40,13 @@
         <![CDATA[<html><body>Hanzo Datastore - https://hanzo.ai</body></html>]]>
     </http_server_default_response>
 
+    <!-- Native Quasar HA paths (coordinated via hanzod /hanzo/ha/datastore/writer) -->
+    <distributed_ddl>
+        <path>/datastore/task_queue/ddl</path>
+    </distributed_ddl>
+    <default_replica_path>/datastore/tables/{uuid}/{shard}</default_replica_path>
+    <default_replica_name>{replica}</default_replica_name>
+
     <!-- Prometheus metrics endpoint -->
     <prometheus>
         <endpoint>/metrics</endpoint>

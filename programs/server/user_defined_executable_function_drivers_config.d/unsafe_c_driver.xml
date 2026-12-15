@@ -1,4 +1,4 @@
-<clickhouse>
+<datastore>
     <driver>
         <!-- Source-tree example only. It is not installed by packages. -->
         <!-- Name of the driver as it appears in `CREATE FUNCTION ... ENGINE = UnsafeC(...)`. -->
@@ -19,4 +19,4 @@
         <!--     <opt_level><required>false</required></opt_level> -->
         <!-- </engine_arguments> -->
     </driver>
-</clickhouse>
+</datastore>

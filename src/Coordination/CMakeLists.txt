@@ -1,7 +1,7 @@
-# Opt-in proof that the Keeper state machine can be driven by native Lux
-# consensus (Quasar) instead of NuRaft. Only built when both example programs
-# are enabled and a built libluxconsensus is pointed to via -DLUXCONSENSUS_DIR.
-# Never part of a normal server build.
-if (ENABLE_EXAMPLES AND LUXCONSENSUS_DIR)
+# Native Lux consensus (Quasar) coordination for Hanzo Datastore HA.
+# Enabled by default when LUXCONSENSUS_DIR is provided (graceful opt-in when absent).
+option(ENABLE_QUASAR_COORDINATION "Enable native Lux Quasar consensus coordination for Datastore HA" ON)
+
+if (ENABLE_QUASAR_COORDINATION AND ENABLE_EXAMPLES AND LUXCONSENSUS_DIR)
     add_subdirectory(examples)
 endif()

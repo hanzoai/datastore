@@ -14,7 +14,7 @@ When called with `create`, reads the C function body from stdin and:
      command runs the compiled binary using the selected runtime.
 
 When called with `drop`, the driver removes runtime state it created outside
-ClickHouse's dynamic configuration and work directory.
+Hanzo Datastore's dynamic configuration and work directory.
 """
 
 import argparse
@@ -25,7 +25,7 @@ import subprocess
 import sys
 from html import escape as xml_escape
 
-# Mapping from ClickHouse data types to a C type.
+# Mapping from Hanzo Datastore data types to a C type.
 # Only a small set of types is supported here - this is a proof of concept.
 TYPE_MAP = {
     "UInt8":  "uint8_t",
@@ -701,28 +701,35 @@ def run(cmd, **kwargs):
     return result
 
 
+def _driver_env(suffix, default=None):
+    return os.environ.get(
+        f"DATASTORE_C_DRIVER_{suffix}",
+        os.environ.get(f"CLICKHOUSE_C_DRIVER_{suffix}", default),
+    )
+
+
 def docker_image_for_build():
-    return os.environ.get("CLICKHOUSE_C_DRIVER_BUILD_IMAGE", "gcc:14")
+    return _driver_env("BUILD_IMAGE", "gcc:14")
 
 
 def docker_image_for_run():
-    return os.environ.get("CLICKHOUSE_C_DRIVER_RUN_IMAGE", "alpine:3.20")
+    return _driver_env("RUN_IMAGE", "alpine:3.20")
 
 
 def docker_resource_limits():
     return {
-        "memory": os.environ.get("CLICKHOUSE_C_DRIVER_MEMORY", "256m"),
-        "cpus": os.environ.get("CLICKHOUSE_C_DRIVER_CPUS", "1.0"),
-        "pids": os.environ.get("CLICKHOUSE_C_DRIVER_PIDS", "64"),
+        "memory": _driver_env("MEMORY", "256m"),
+        "cpus": _driver_env("CPUS", "1.0"),
+        "pids": _driver_env("PIDS", "64"),
     }
 
 
 def pool_size():
-    return int(os.environ.get("CLICKHOUSE_C_DRIVER_POOL_SIZE", "64"))
+    return int(_driver_env("POOL_SIZE", "64"))
 
 
 def pipe_capacity(runtime):
-    override = os.environ.get("CLICKHOUSE_C_DRIVER_PIPE_CAPACITY")
+    override = _driver_env("PIPE_CAPACITY")
     if override is not None:
         return int(override)
     if runtime == "gvisor":
@@ -731,13 +738,11 @@ def pipe_capacity(runtime):
 
 
 def docker_user():
-    return os.environ.get("CLICKHOUSE_C_DRIVER_DOCKER_USER", f"{os.getuid()}:{os.getgid()}")
+    return _driver_env("DOCKER_USER", f"{os.getuid()}:{os.getgid()}")
 
 
 def gvisor_binary():
-    return os.environ.get(
-        "CLICKHOUSE_C_DRIVER_GVISOR_BINARY",
-        os.environ.get("CLICKHOUSE_C_DRIVER_GVISOR_RUNTIME", "runsc"))
+    return _driver_env("GVISOR_BINARY", _driver_env("GVISOR_RUNTIME", "runsc"))
 
 
 def shell_join(args):
@@ -776,7 +781,7 @@ def compile_with_cc(work_dir):
 def docker_container_name(function_name, work_dir):
     key = os.path.abspath(os.path.dirname(work_dir)) + "\0" + function_name
     digest = hashlib.sha256(key.encode()).hexdigest()[:32]
-    return f"clickhouse_udf_{digest}"
+    return f"datastore_udf_{digest}"
 
 
 def docker_container_name_path(work_dir):
@@ -898,7 +903,7 @@ def start_docker_container(function_name, work_dir):
 
     write_docker_fifo_runner(name, work_dir)
 
-    if os.environ.get("CLICKHOUSE_C_DRIVER_SKIP_DOCKER_CONTAINER") == "1":
+    if _driver_env("SKIP_DOCKER_CONTAINER") == "1":
         return
 
 
@@ -913,13 +918,13 @@ def stop_docker_container(function_name, work_dir):
 def should_compile_locally(runtime):
     return (
         runtime == "unsafe"
-        or os.environ.get("CLICKHOUSE_C_DRIVER_FORCE_LOCAL") == "1"
-        or os.environ.get("CLICKHOUSE_C_DRIVER_COMPILE_LOCAL") == "1"
+        or _driver_env("FORCE_LOCAL") == "1"
+        or _driver_env("COMPILE_LOCAL") == "1"
     )
 
 
 def runtime_command(function_name, runtime, work_dir):
-    if runtime == "unsafe" or os.environ.get("CLICKHOUSE_C_DRIVER_FORCE_LOCAL") == "1":
+    if runtime == "unsafe" or _driver_env("FORCE_LOCAL") == "1":
         return "user_func", 1
 
     if runtime == "gvisor":
@@ -983,18 +988,18 @@ def cmd_create(args):
     if not os.path.exists(os.path.join(work_dir, "user_func")):
         sys.exit("Compilation produced no binary")
 
-    if args.runtime == "docker" and os.environ.get("CLICKHOUSE_C_DRIVER_FORCE_LOCAL") != "1":
+    if args.runtime == "docker" and _driver_env("FORCE_LOCAL") != "1":
         start_docker_container(args.name, work_dir)
 
     sys.stdout.write(generate_xml_config(args.name, getattr(args, "return"), parsed_args, work_dir, args.runtime))
 
 
 def cmd_drop(args):
-    """Remove driver-owned runtime state before ClickHouse removes the working directory."""
+    """Remove driver-owned runtime state before Hanzo Datastore removes the working directory."""
     if (
         args.runtime == "docker"
-        and os.environ.get("CLICKHOUSE_C_DRIVER_FORCE_LOCAL") != "1"
-        and os.environ.get("CLICKHOUSE_C_DRIVER_SKIP_DOCKER_CONTAINER") != "1"
+        and _driver_env("FORCE_LOCAL") != "1"
+        and _driver_env("SKIP_DOCKER_CONTAINER") != "1"
     ):
         stop_docker_container(args.name, os.getcwd())
 

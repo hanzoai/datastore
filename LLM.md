@@ -20,7 +20,9 @@ Arrow Flight RPC surfaces are removed; the live query path is the native TCP pro
 transport — the server stub has landed, but it is not yet the query path. The planned
 **OLTP** half is a decentralized SQL engine (SQLite/Base) — designed, not yet built.
 The direction for both halves: ride S-Chain storage and move coordination from Raft to
-**Quasar** (post-quantum, leaderless).
+**Quasar** (post-quantum, leaderless), unified across all dataservices via `hanzod`
+(`/hanzo/ha/datastore/writer`, `/hanzo/ha/services/datastore`, Ingress `:8125`/`:9015`/`:8126`,
+with `/etc/datastore-server/config.d/ha-quasar.xml` baked into the server image).
 
 Design paper: `hanzo-datastore/` in [hanzoai/papers](https://github.com/hanzoai/papers).
 

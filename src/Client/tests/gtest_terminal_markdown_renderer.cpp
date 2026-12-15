@@ -160,7 +160,7 @@ TEST(TerminalMarkdownRenderer, MdxImportIsHidden)
 TEST(TerminalMarkdownRenderer, BadgeComponentRendered)
 {
     EXPECT_EQ(plainRenderer().render("<ExperimentalBadge/>"), "[Experimental]\n");
-    EXPECT_EQ(plainRenderer().render("<CloudNotSupportedBadge/>"), "[Not supported in ClickHouse Cloud]\n");
+    EXPECT_EQ(plainRenderer().render("<CloudNotSupportedBadge/>"), "[Not supported in Hanzo Datastore Cloud]\n");
 }
 
 TEST(TerminalMarkdownRenderer, PlanFeatureBadgeRendersItsMessage)

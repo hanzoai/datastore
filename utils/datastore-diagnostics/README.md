@@ -7,10 +7,10 @@ Cloning whole repo will take a lot of time and disk space. The following command
 ```
 # mkdir chdiag
 # cd chdiag
-# git clone --depth 1 --filter=blob:none --no-checkout https://github.com/ClickHouse/ClickHouse
-# cd ClickHouse
-# git sparse-checkout set utils/clickhouse-diagnostics
-# git checkout master -- utils/clickhouse-diagnostics
+# git clone --depth 1 --filter=blob:none --no-checkout https://github.com/Datastore/Datastore
+# cd Datastore
+# git sparse-checkout set utils/datastore-diagnostics
+# git checkout master -- utils/datastore-diagnostics
 ```
 
 ## Installation
@@ -22,23 +22,23 @@ python3 -m pip install -r requirements.txt
 ## Usage
 
 ```
-./clickhouse-diagnostics --host localhost --port 8123 --user default --password xxx
+./datastore-diagnostics --host localhost --port 8123 --user default --password xxx
 ```
 
 Example output:
 
-### Diagnostics data for host clickhouse01.test_net_3697
+### Diagnostics data for host datastore01.test_net_3697
 Version: **21.11.8.4**
 Timestamp: **2021-12-25 15:34:02**
 Uptime: **13 minutes and 51 seconds**
-#### ClickHouse configuration
+#### Datastore configuration
 **result**
 ```XML
 <datastore>
 	<logger>
 		<level>trace</level>
-		<log>/var/log/clickhouse-server/clickhouse-server.log</log>
-		<errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+		<log>/var/log/datastore-server/datastore-server.log</log>
+		<errorlog>/var/log/datastore-server/datastore-server.err.log</errorlog>
 		<size>1000M</size>
 		<count>10</count>
 		<console>1</console>
@@ -64,8 +64,8 @@ Uptime: **13 minutes and 51 seconds**
 	</grpc>
 	<openSSL>
 		<server>
-			<certificateFile>/etc/clickhouse-server/server.crt</certificateFile>
-			<privateKeyFile>/etc/clickhouse-server/server.key</privateKeyFile>
+			<certificateFile>/etc/datastore-server/server.crt</certificateFile>
+			<privateKeyFile>/etc/datastore-server/server.key</privateKeyFile>
 			<dhParamsFile></dhParamsFile>
 			<verificationMode>none</verificationMode>
 			<loadDefaultCAFile>true</loadDefaultCAFile>
@@ -81,9 +81,9 @@ Uptime: **13 minutes and 51 seconds**
 			<invalidCertificateHandler>
 				<name>RejectCertificateHandler</name>
 			</invalidCertificateHandler>
-			<certificateFile>/etc/clickhouse-server/server.crt</certificateFile>
-			<privateKeyFile>/etc/clickhouse-server/server.key</privateKeyFile>
-			<caConfig>/etc/clickhouse-server/allCAs.pem</caConfig>
+			<certificateFile>/etc/datastore-server/server.crt</certificateFile>
+			<privateKeyFile>/etc/datastore-server/server.key</privateKeyFile>
+			<caConfig>/etc/datastore-server/allCAs.pem</caConfig>
 		</client>
 	</openSSL>
 	<max_concurrent_queries>100</max_concurrent_queries>
@@ -97,16 +97,16 @@ Uptime: **13 minutes and 51 seconds**
 	<mmap_cache_size>1000</mmap_cache_size>
 	<compiled_expression_cache_size>134217728</compiled_expression_cache_size>
 	<compiled_expression_cache_elements_size>10000</compiled_expression_cache_elements_size>
-	<path>/var/lib/clickhouse/</path>
-	<tmp_path>/var/lib/clickhouse/tmp/</tmp_path>
-	<user_files_path>/var/lib/clickhouse/user_files/</user_files_path>
+	<path>/var/lib/datastore/</path>
+	<tmp_path>/var/lib/datastore/tmp/</tmp_path>
+	<user_files_path>/var/lib/datastore/user_files/</user_files_path>
 	<ldap_servers></ldap_servers>
 	<user_directories>
 		<users_xml>
 			<path>users.xml</path>
 		</users_xml>
 		<local_directory>
-			<path>/var/lib/clickhouse/access/</path>
+			<path>/var/lib/datastore/access/</path>
 		</local_directory>
 	</user_directories>
 	<default_profile>default</default_profile>
@@ -118,7 +118,7 @@ Uptime: **13 minutes and 51 seconds**
 		<cluster_name>
 			<shard>
 				<replica>
-					<host>clickhouse01.test_net_3697</host>
+					<host>datastore01.test_net_3697</host>
 					<port>9000</port>
 				</replica>
 			</shard>
@@ -193,7 +193,7 @@ Uptime: **13 minutes and 51 seconds**
 	<user_defined_executable_functions_config>*_function.xml</user_defined_executable_functions_config>
 	<encryption_codecs></encryption_codecs>
 	<distributed_ddl>
-		<path>/clickhouse/task_queue/ddl</path>
+		<path>/datastore/task_queue/ddl</path>
 	</distributed_ddl>
 	<graphite_rollup_example>
 		<pattern>
@@ -224,7 +224,7 @@ Uptime: **13 minutes and 51 seconds**
 			</retention>
 		</default>
 	</graphite_rollup_example>
-	<format_schema_path>/var/lib/clickhouse/format_schemas/</format_schema_path>
+	<format_schema_path>/var/lib/datastore/format_schemas/</format_schema_path>
 	<query_masking_rules>
 		<rule>
 			<name>hide encrypt/decrypt arguments</name>
@@ -242,11 +242,11 @@ Uptime: **13 minutes and 51 seconds**
 			<secure>1</secure>
 		</node>
 		<session_timeout_ms>3000</session_timeout_ms>
-		<root>/clickhouse01</root>
+		<root>/datastore01</root>
 		<identity>*****</identity>
 	</zookeeper>
 	<macros>
-		<replica>clickhouse01</replica>
+		<replica>datastore01</replica>
 		<shard>shard1</shard>
 	</macros>
 	<database_atomic_delay_before_drop_table_sec>0</database_atomic_delay_before_drop_table_sec>
@@ -641,7 +641,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_110_110_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_110_110_0/
 marks:                   2
 rows:                    8
 bytes_on_disk:           21752
@@ -670,7 +670,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_118_118_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_118_118_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           10856
@@ -699,7 +699,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_117_117_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_117_117_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           11028
@@ -728,7 +728,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_109_109_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_109_109_0/
 marks:                   2
 rows:                    7
 bytes_on_disk:           21802
@@ -757,7 +757,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/c0b/c0bc3be3-22d7-45a3-80bc-3be322d7b5a3/202112_53_53_0/
+path:                    /var/lib/datastore/store/c0b/c0bc3be3-22d7-45a3-80bc-3be322d7b5a3/202112_53_53_0/
 marks:                   2
 rows:                    6
 bytes_on_disk:           1057
@@ -786,7 +786,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_116_116_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_116_116_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           10911
@@ -815,7 +815,7 @@ part_type:               Wide
 active:                  1
 level:                   23
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_1_116_23/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_1_116_23/
 marks:                   69
 rows:                    553071
 bytes_on_disk:           435279
@@ -844,7 +844,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_108_108_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_108_108_0/
 marks:                   2
 rows:                    8
 bytes_on_disk:           21833
@@ -873,7 +873,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_115_115_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_115_115_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           11146
@@ -902,7 +902,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_107_107_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_107_107_0/
 marks:                   2
 rows:                    7
 bytes_on_disk:           21996
@@ -931,7 +931,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9f3/9f3dd592-781c-48d8-9f3d-d592781c48d8/202112_3_3_0/
+path:                    /var/lib/datastore/store/9f3/9f3dd592-781c-48d8-9f3d-d592781c48d8/202112_3_3_0/
 marks:                   2
 rows:                    44
 bytes_on_disk:           2208
@@ -960,7 +960,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/1a3/1a3ec308-d42e-4f3c-9a3e-c308d42e2f3c/202112_3_3_0/
+path:                    /var/lib/datastore/store/1a3/1a3ec308-d42e-4f3c-9a3e-c308d42e2f3c/202112_3_3_0/
 marks:                   2
 rows:                    43
 bytes_on_disk:           17843
@@ -989,7 +989,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/afa/afa652ef-f91d-4a48-afa6-52eff91daa48/202112_3_3_0/
+path:                    /var/lib/datastore/store/afa/afa652ef-f91d-4a48-afa6-52eff91daa48/202112_3_3_0/
 marks:                   2
 rows:                    43
 bytes_on_disk:           11878
@@ -1018,7 +1018,7 @@ part_type:               Compact
 active:                  1
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/c0b/c0bc3be3-22d7-45a3-80bc-3be322d7b5a3/202112_52_52_0/
+path:                    /var/lib/datastore/store/c0b/c0bc3be3-22d7-45a3-80bc-3be322d7b5a3/202112_52_52_0/
 marks:                   2
 rows:                    4
 bytes_on_disk:           1078
@@ -1047,7 +1047,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_114_114_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_114_114_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           11447
@@ -1076,7 +1076,7 @@ part_type:               Compact
 active:                  1
 level:                   21
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_1_106_21/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_1_106_21/
 marks:                   2
 rows:                    798
 bytes_on_disk:           84853
@@ -1105,7 +1105,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_106_106_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_106_106_0/
 marks:                   2
 rows:                    8
 bytes_on_disk:           21863
@@ -1134,7 +1134,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_113_113_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_113_113_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           11191
@@ -1163,7 +1163,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_105_105_0/
+path:                    /var/lib/datastore/store/9a2/9a2fb3b4-8ced-4c0b-9a2f-b3b48ced4c0b/202112_105_105_0/
 marks:                   2
 rows:                    7
 bytes_on_disk:           21786
@@ -1192,7 +1192,7 @@ part_type:               Compact
 active:                  0
 level:                   0
 disk_name:               default
-path:                    /var/lib/clickhouse/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_112_112_0/
+path:                    /var/lib/datastore/store/78e/78e6eec8-3f71-4724-b8e6-eec83f71a724/202112_112_112_0/
 marks:                   2
 rows:                    4767
 bytes_on_disk:           11281
@@ -1234,7 +1234,7 @@ FROM system.detached_parts
 ##### Disk space usage
 **command**
 ```
-du -sh -L -c /var/lib/clickhouse/data/*/*/detached/* | sort -rsh
+du -sh -L -c /var/lib/datastore/data/*/*/detached/* | sort -rsh
 ```
 **result**
 ```
@@ -2509,38 +2509,38 @@ result:                              0 rows / 0.00 B
 memory usage:                        0.00 B
 exception:                           Code: 446. DB::Exception: default: Introspection functions are disabled, because setting 'allow_introspection_functions' is set to 0: While processing concat('\n', arrayStringConcat(arrayMap((x, y) -> concat(x, ': ', y), arrayMap(x -> addressToLine(x), trace), arrayMap(x -> demangle(addressToSymbol(x)), trace)), '\n')) AS trace. (FUNCTION_NOT_ALLOWED) (version 21.11.8.4 (official build))
 stack_trace:
-0. DB::Exception::Exception(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int, bool) @ 0x9b682d4 in /usr/bin/clickhouse
-1. bool DB::ContextAccess::checkAccessImplHelper<true, false>(DB::AccessFlags const&) const::'lambda'(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int)::operator()(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int) const @ 0x119786bc in /usr/bin/clickhouse
-2. bool DB::ContextAccess::checkAccessImplHelper<true, false>(DB::AccessFlags const&) const @ 0x11977416 in /usr/bin/clickhouse
-3. DB::Context::checkAccess(DB::AccessFlags const&) const @ 0x11eb2f08 in /usr/bin/clickhouse
-4. ? @ 0xf96aefb in /usr/bin/clickhouse
-5. DB::FunctionFactory::tryGetImpl(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::shared_ptr<DB::Context const>) const @ 0x118f74b4 in /usr/bin/clickhouse
-6. DB::FunctionFactory::getImpl(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::shared_ptr<DB::Context const>) const @ 0x118f71fc in /usr/bin/clickhouse
-7. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c3abf in /usr/bin/clickhouse
-8. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c6b9f in /usr/bin/clickhouse
-9. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/clickhouse
-10. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/clickhouse
-11. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/clickhouse
-12. DB::ActionsMatcher::visit(DB::ASTExpressionList&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120ca818 in /usr/bin/clickhouse
-13. DB::InDepthNodeVisitor<DB::ActionsMatcher, true, false, std::__1::shared_ptr<DB::IAST> const>::visit(std::__1::shared_ptr<DB::IAST> const&) @ 0x12099bb7 in /usr/bin/clickhouse
-14. DB::ExpressionAnalyzer::getRootActions(std::__1::shared_ptr<DB::IAST> const&, bool, std::__1::shared_ptr<DB::ActionsDAG>&, bool) @ 0x120999cb in /usr/bin/clickhouse
-15. DB::SelectQueryExpressionAnalyzer::appendSelect(DB::ExpressionActionsChain&, bool) @ 0x120a4409 in /usr/bin/clickhouse
-16. DB::ExpressionAnalysisResult::ExpressionAnalysisResult(DB::SelectQueryExpressionAnalyzer&, std::__1::shared_ptr<DB::StorageInMemoryMetadata const> const&, bool, bool, bool, std::__1::shared_ptr<DB::FilterDAGInfo> const&, DB::Block const&) @ 0x120a9070 in /usr/bin/clickhouse
-17. DB::InterpreterSelectQuery::getSampleBlockImpl() @ 0x1232fd0d in /usr/bin/clickhouse
-18. ? @ 0x12328864 in /usr/bin/clickhouse
-19. DB::InterpreterSelectQuery::InterpreterSelectQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, std::__1::optional<DB::Pipe>, std::__1::shared_ptr<DB::IStorage> const&, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&, std::__1::shared_ptr<DB::StorageInMemoryMetadata const> const&, std::__1::unordered_map<DB::PreparedSetKey, std::__1::shared_ptr<DB::Set>, DB::PreparedSetKey::Hash, std::__1::equal_to<DB::PreparedSetKey>, std::__1::allocator<std::__1::pair<DB::PreparedSetKey const, std::__1::shared_ptr<DB::Set> > > >) @ 0x123232c7 in /usr/bin/clickhouse
-20. DB::InterpreterSelectQuery::InterpreterSelectQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12321c54 in /usr/bin/clickhouse
-21. DB::InterpreterSelectWithUnionQuery::buildCurrentChildInterpreter(std::__1::shared_ptr<DB::IAST> const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12547fa2 in /usr/bin/clickhouse
-22. DB::InterpreterSelectWithUnionQuery::InterpreterSelectWithUnionQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12546680 in /usr/bin/clickhouse
-23. DB::InterpreterFactory::get(std::__1::shared_ptr<DB::IAST>&, std::__1::shared_ptr<DB::Context>, DB::SelectQueryOptions const&) @ 0x122c6216 in /usr/bin/clickhouse
-24. ? @ 0x1277dd26 in /usr/bin/clickhouse
-25. DB::executeQuery(DB::ReadBuffer&, DB::WriteBuffer&, bool, std::__1::shared_ptr<DB::Context>, std::__1::function<void (std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)>, std::__1::optional<DB::FormatSettings> const&) @ 0x12781319 in /usr/bin/clickhouse
-26. DB::HTTPHandler::processQuery(DB::HTTPServerRequest&, DB::HTMLForm&, DB::HTTPServerResponse&, DB::HTTPHandler::Output&, std::__1::optional<DB::CurrentThread::QueryScope>&) @ 0x130c20fa in /usr/bin/clickhouse
-27. DB::HTTPHandler::handleRequest(DB::HTTPServerRequest&, DB::HTTPServerResponse&) @ 0x130c6760 in /usr/bin/clickhouse
-28. DB::HTTPServerConnection::run() @ 0x1312b5e8 in /usr/bin/clickhouse
-29. Poco::Net::TCPServerConnection::start() @ 0x15d682cf in /usr/bin/clickhouse
-30. Poco::Net::TCPServerDispatcher::run() @ 0x15d6a6c1 in /usr/bin/clickhouse
-31. Poco::PooledThread::run() @ 0x15e7f069 in /usr/bin/clickhouse
+0. DB::Exception::Exception(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int, bool) @ 0x9b682d4 in /usr/bin/datastore
+1. bool DB::ContextAccess::checkAccessImplHelper<true, false>(DB::AccessFlags const&) const::'lambda'(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int)::operator()(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, int) const @ 0x119786bc in /usr/bin/datastore
+2. bool DB::ContextAccess::checkAccessImplHelper<true, false>(DB::AccessFlags const&) const @ 0x11977416 in /usr/bin/datastore
+3. DB::Context::checkAccess(DB::AccessFlags const&) const @ 0x11eb2f08 in /usr/bin/datastore
+4. ? @ 0xf96aefb in /usr/bin/datastore
+5. DB::FunctionFactory::tryGetImpl(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::shared_ptr<DB::Context const>) const @ 0x118f74b4 in /usr/bin/datastore
+6. DB::FunctionFactory::getImpl(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::shared_ptr<DB::Context const>) const @ 0x118f71fc in /usr/bin/datastore
+7. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c3abf in /usr/bin/datastore
+8. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c6b9f in /usr/bin/datastore
+9. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/datastore
+10. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/datastore
+11. DB::ActionsMatcher::visit(DB::ASTFunction const&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120c41ed in /usr/bin/datastore
+12. DB::ActionsMatcher::visit(DB::ASTExpressionList&, std::__1::shared_ptr<DB::IAST> const&, DB::ActionsMatcher::Data&) @ 0x120ca818 in /usr/bin/datastore
+13. DB::InDepthNodeVisitor<DB::ActionsMatcher, true, false, std::__1::shared_ptr<DB::IAST> const>::visit(std::__1::shared_ptr<DB::IAST> const&) @ 0x12099bb7 in /usr/bin/datastore
+14. DB::ExpressionAnalyzer::getRootActions(std::__1::shared_ptr<DB::IAST> const&, bool, std::__1::shared_ptr<DB::ActionsDAG>&, bool) @ 0x120999cb in /usr/bin/datastore
+15. DB::SelectQueryExpressionAnalyzer::appendSelect(DB::ExpressionActionsChain&, bool) @ 0x120a4409 in /usr/bin/datastore
+16. DB::ExpressionAnalysisResult::ExpressionAnalysisResult(DB::SelectQueryExpressionAnalyzer&, std::__1::shared_ptr<DB::StorageInMemoryMetadata const> const&, bool, bool, bool, std::__1::shared_ptr<DB::FilterDAGInfo> const&, DB::Block const&) @ 0x120a9070 in /usr/bin/datastore
+17. DB::InterpreterSelectQuery::getSampleBlockImpl() @ 0x1232fd0d in /usr/bin/datastore
+18. ? @ 0x12328864 in /usr/bin/datastore
+19. DB::InterpreterSelectQuery::InterpreterSelectQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, std::__1::optional<DB::Pipe>, std::__1::shared_ptr<DB::IStorage> const&, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&, std::__1::shared_ptr<DB::StorageInMemoryMetadata const> const&, std::__1::unordered_map<DB::PreparedSetKey, std::__1::shared_ptr<DB::Set>, DB::PreparedSetKey::Hash, std::__1::equal_to<DB::PreparedSetKey>, std::__1::allocator<std::__1::pair<DB::PreparedSetKey const, std::__1::shared_ptr<DB::Set> > > >) @ 0x123232c7 in /usr/bin/datastore
+20. DB::InterpreterSelectQuery::InterpreterSelectQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12321c54 in /usr/bin/datastore
+21. DB::InterpreterSelectWithUnionQuery::buildCurrentChildInterpreter(std::__1::shared_ptr<DB::IAST> const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12547fa2 in /usr/bin/datastore
+22. DB::InterpreterSelectWithUnionQuery::InterpreterSelectWithUnionQuery(std::__1::shared_ptr<DB::IAST> const&, std::__1::shared_ptr<DB::Context const>, DB::SelectQueryOptions const&, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > > > const&) @ 0x12546680 in /usr/bin/datastore
+23. DB::InterpreterFactory::get(std::__1::shared_ptr<DB::IAST>&, std::__1::shared_ptr<DB::Context>, DB::SelectQueryOptions const&) @ 0x122c6216 in /usr/bin/datastore
+24. ? @ 0x1277dd26 in /usr/bin/datastore
+25. DB::executeQuery(DB::ReadBuffer&, DB::WriteBuffer&, bool, std::__1::shared_ptr<DB::Context>, std::__1::function<void (std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)>, std::__1::optional<DB::FormatSettings> const&) @ 0x12781319 in /usr/bin/datastore
+26. DB::HTTPHandler::processQuery(DB::HTTPServerRequest&, DB::HTMLForm&, DB::HTTPServerResponse&, DB::HTTPHandler::Output&, std::__1::optional<DB::CurrentThread::QueryScope>&) @ 0x130c20fa in /usr/bin/datastore
+27. DB::HTTPHandler::handleRequest(DB::HTTPServerRequest&, DB::HTTPServerResponse&) @ 0x130c6760 in /usr/bin/datastore
+28. DB::HTTPServerConnection::run() @ 0x1312b5e8 in /usr/bin/datastore
+29. Poco::Net::TCPServerConnection::start() @ 0x15d682cf in /usr/bin/datastore
+30. Poco::Net::TCPServerDispatcher::run() @ 0x15d6a6c1 in /usr/bin/datastore
+31. Poco::PooledThread::run() @ 0x15e7f069 in /usr/bin/datastore
 
 user:                                default
 initial_user:                        default
@@ -2589,11 +2589,11 @@ trace:
 ./build/./base/poco/Util/src/Application.cpp:0: Poco::Util::Application::run() @ 0x1489B8A6
 ./build/./programs/server/Server.cpp:402: DB::Server::run() @ 0x0B651E91
 ./build/./base/poco/Util/src/ServerApplication.cpp:132: Poco::Util::ServerApplication::run(int, char**) @ 0x148AF4F1
-./build/./programs/server/Server.cpp:0: mainEntryClickHouseServer(int, char**) @ 0x0B64FA96
+./build/./programs/server/Server.cpp:0: mainEntryDatastoreServer(int, char**) @ 0x0B64FA96
 ./build/./programs/main.cpp:0: main @ 0x06AB8C92
 :  @ 0x7F6694A29D90
 :  @ 0x7F6694A29E40
-./build/./programs/clickhouse: _start @ 0x06AB802E
+./build/./programs/datastore: _start @ 0x06AB802E
 
 Row 2:
 ──────
@@ -2614,5 +2614,5 @@ uname -a
 ```
 **result**
 ```
-Linux clickhouse01 5.10.76-linuxkit #1 SMP Mon Nov 8 10:21:19 UTC 2021 x86_64 x86_64 x86_64 GNU/Linux
+Linux datastore01 5.10.76-linuxkit #1 SMP Mon Nov 8 10:21:19 UTC 2021 x86_64 x86_64 x86_64 GNU/Linux
 ```

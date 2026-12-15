@@ -485,9 +485,9 @@ def retry(exception_types, max_attempts=5, max_interval=5):
     )
 
 
-class ClickhouseError(Exception):
+class DatastoreError(Exception):
     """
-    ClickHouse interaction error.
+    Hanzo Datastore interaction error.
     """
 
     def __init__(self, response):
@@ -495,9 +495,9 @@ class ClickhouseError(Exception):
         super().__init__(self.response.text.strip())
 
 
-class ClickhouseClient:
+class DatastoreClient:
     """
-    ClickHouse client.
+    Hanzo Datastore client.
     """
 
     def __init__(self, *, host="localhost", port=8123, user="default", password):
@@ -507,14 +507,14 @@ class ClickhouseClient:
             self._session.headers["X-Datastore-Key"] = password
         self._url = f"http://{host}:{port}"
         self._timeout = 60
-        self._ch_version = None
+        self._ds_version = None
 
     @property
-    def clickhouse_version(self):
-        if self._ch_version is None:
-            self._ch_version = self.query(SELECT_VERSION)
+    def datastore_version(self):
+        if self._ds_version is None:
+            self._ds_version = self.query(SELECT_VERSION)
 
-        return self._ch_version
+        return self._ds_version
 
     @retry(requests.exceptions.ConnectionError)
     def query(
@@ -562,22 +562,22 @@ class ClickhouseClient:
 
             return response.text.strip()
         except requests.exceptions.HTTPError as e:
-            raise ClickhouseError(e.response) from None
+            raise DatastoreError(e.response) from None
 
     def render_query(self, query, **kwargs):
         env = jinja2.Environment()
 
         env.globals["version_ge"] = lambda version: version_ge(
-            self.clickhouse_version, version
+            self.datastore_version, version
         )
 
         template = env.from_string(query)
         return template.render(kwargs)
 
 
-class ClickhouseConfig:
+class DatastoreConfig:
     """
-    ClickHouse server configuration.
+    Hanzo Datastore server configuration.
     """
 
     def __init__(self, config):
@@ -592,8 +592,8 @@ class ClickhouseConfig:
 
     @classmethod
     def load(cls):
-        return ClickhouseConfig(
-            cls._load_config("/var/lib/clickhouse/preprocessed_configs/config.xml")
+        return DatastoreConfig(
+            cls._load_config("/var/lib/datastore/preprocessed_configs/config.xml")
         )
 
     @staticmethod
@@ -777,11 +777,11 @@ def main():
     """
     args = parse_args()
     timestamp = datetime.strftime(datetime.now(), "%Y-%m-%d %H:%M:%S")
-    client = ClickhouseClient(
+    client = DatastoreClient(
         host=args.host, port=args.port, user=args.user, password=args.password
     )
-    ch_config = ClickhouseConfig.load()
-    version = client.clickhouse_version
+    ds_config = DatastoreConfig.load()
+    version = client.datastore_version
     system_tables = [
         row[0]
         for row in execute_query(client, SELECT_SYSTEM_TABLES, format="JSONCompact")[
@@ -794,7 +794,7 @@ def main():
     diagnostics.add_string("Timestamp", timestamp)
     diagnostics.add_string("Uptime", execute_query(client, SELECT_UPTIME))
 
-    diagnostics.add_xml_document("ClickHouse configuration", ch_config.dump())
+    diagnostics.add_xml_document("Hanzo Datastore configuration", ds_config.dump())
 
     if version_ge(version, "20.8"):
         add_query(
@@ -911,7 +911,7 @@ def main():
     add_command(
         diagnostics,
         "Disk space usage",
-        command="du -sh -L -c /var/lib/clickhouse/data/*/*/detached/* | sort -rsh",
+        command="du -sh -L -c /var/lib/datastore/data/*/*/detached/* | sort -rsh",
         section="Detached data",
     )
 
@@ -981,14 +981,14 @@ def parse_args():
         default="wiki",
     )
     parser.add_argument("--normalize-queries", action="store_true", default=False)
-    parser.add_argument("--host", dest="host", help="clickhouse host")
+    parser.add_argument("--host", dest="host", help="datastore host")
     parser.add_argument(
-        "--port", dest="port", default=8123, help="clickhouse http port"
+        "--port", dest="port", default=8123, help="datastore http port"
     )
     parser.add_argument(
-        "--user", dest="user", default="default", help="clickhouse user"
+        "--user", dest="user", default="default", help="datastore user"
     )
-    parser.add_argument("--password", dest="password", help="clickhouse password")
+    parser.add_argument("--password", dest="password", help="datastore password")
     return parser.parse_args()
 
 

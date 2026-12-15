@@ -1,12 +1,12 @@
 ---
-name: clickhouse-pr-description
-description: Generate PR descriptions for ClickHouse/ClickHouse that match maintainer expectations. Use when creating or updating PR descriptions.
+name: datastore-pr-description
+description: Generate PR descriptions for Hanzo Datastore that match maintainer expectations. Use when creating or updating PR descriptions.
 argument-hint: "[PR-number or branch-name]"
 disable-model-invocation: false
 allowed-tools: Task, Bash(gh:*), Bash(git:*), Read, Glob, Grep, AskUserQuestion
 ---
 
-# ClickHouse PR Description Skill
+# Hanzo Datastore PR Description Skill
 
 Generate a good PR description and apply it, with optional confirmation based on user preference.
 
@@ -16,7 +16,7 @@ Plain description of what changed. No prefix conventions like `fix():` or `feat(
 
 - Good: `Change default stderr_reaction to log_last for executable UDFs`
 - Good: `Fix exception when inserting NULL into non-nullable column via CAST`
-- Bad: `fix(udf): Change default stderr_reaction` — conventional commits, ClickHouse doesn't use them
+- Bad: `fix(udf): Change default stderr_reaction` — conventional commits, Hanzo Datastore doesn't use them
 - Bad: `Fuzzer fixes` — too vague, tells the reviewer nothing
 - Bad: `Improve error handling and enrich exit code exceptions with stderr context` — too vague, doesn't say what was actually changed
 
@@ -94,13 +94,13 @@ The entry is what ends up in the published CHANGELOG. Write it for a user who is
 
 **For backward-incompatible changes:** always explain the old behavior, the new behavior, and how to restore the old one if possible.
 
-**Real examples from the ClickHouse CHANGELOG:**
+**Real examples from the Hanzo Datastore CHANGELOG:**
 
 One sentence, sufficient for a focused addition:
 > Add `xxh3_128` hashing function.
 
 One sentence with enough context:
-> `DATE` columns from PostgreSQL are now inferred as `Date32` in ClickHouse (in previous versions they were inferred as `Date`, which led to overflow of values outside a narrow range). Allow inserting `Date32` values back to PostgreSQL.
+> `DATE` columns from PostgreSQL are now inferred as `Date32` in Hanzo Datastore (in previous versions they were inferred as `Date`, which led to overflow of values outside a narrow range). Allow inserting `Date32` values back to PostgreSQL.
 
 Full migration instructions for a default change:
 > Deduplication is turned ON for all inserts by default. It was OFF before for async inserts and for MV's, but it was ON for sync inserts. The goal is to have the same defaults for both ways of inserts. If you have deduplication explicitly disabled on your cluster, you have to explicitly set `deduplicate_insert='backward_compatible_choice'` to keep the old behavior.
@@ -114,7 +114,7 @@ Reference the issue if one exists: `Closes #XXXXX` or `Fixes #XXXXX` at the end.
 
 These patterns make PRs harder to read or signal low effort:
 
-- `fix(scope):` / `feat():` / `chore():` — ClickHouse doesn't use conventional commits
+- `fix(scope):` / `feat():` / `chore():` — Hanzo Datastore doesn't use conventional commits
 - `This PR ...` to start any section — just describe the change
 - Vague titles like `Fuzzer fixes`, `Fix bug`, `Improvements` — always say what specifically
 - Markdown tables comparing "before/after behavior" unless genuinely useful

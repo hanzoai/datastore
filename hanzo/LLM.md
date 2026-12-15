@@ -169,12 +169,12 @@ Large text fields use ZSTD(3):
 - `input` / `output` in AI tables
 - Reduces storage by ~70% for JSON payloads
 
-## Docker Compose
+## Docker Compose & Native Quasar HA via `hanzod`
 
-See `hanzo/compose.yml` for local development setup with:
-- Hanzo Datastore server
-- Hanzo Datastore Keeper (for replication)
-- Grafana for visualization
+See `hanzo/compose.yml` and `hanzo/ha-quasar.xml` for default Quasar HA setup with:
+- Hanzo Datastore server (`ha-quasar.xml` baked into `/etc/datastore-server/config.d/ha-quasar.xml`, `/datastore/task_queue/ddl`, `/datastore/tables/{uuid}/{shard}`)
+- Unified Quasar HA coordination via `hanzod` (`/hanzo/ha/datastore/writer`, `/hanzo/ha/services/datastore`, Ingress `:8125`/`:9015`/`:8126`)
+- Grafana for visualization (`HANZO_DATASTORE_DATASOURCE_URL`)
 
 ## Related Repositories
 
