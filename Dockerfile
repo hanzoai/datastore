@@ -24,8 +24,11 @@ ARG RUST_TOOLCHAIN=nightly-2026-03-22
 
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
+ARG TARGETARCH
 ARG LLVM_VERSION
 ARG RUST_TOOLCHAIN
+ARG PARALLEL_COMPILE_JOBS=6
+ARG PARALLEL_LINK_JOBS=1
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Retry apt: a transient mirror 5xx hours into a build is an expensive way to
@@ -72,13 +75,18 @@ RUN wget -nv -O /tmp/llvm.key https://apt.llvm.org/llvm-snapshot.gpg.key \
 # unstable features that move.
 ENV RUSTUP_HOME=/rust/rustup CARGO_HOME=/rust/cargo
 ENV PATH=/rust/cargo/bin:${PATH}
-RUN curl -fsSL -o /tmp/rustup-init \
-        "https://static.rust-lang.org/rustup/archive/1.28.1/x86_64-unknown-linux-gnu/rustup-init" \
+RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+        amd64) RUST_TARGET="x86_64-unknown-linux-gnu" ;; \
+        arm64) RUST_TARGET="aarch64-unknown-linux-gnu" ;; \
+        *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /tmp/rustup-init \
+        "https://static.rust-lang.org/rustup/archive/1.28.1/${RUST_TARGET}/rustup-init" \
     && chmod +x /tmp/rustup-init \
     && /tmp/rustup-init -y --no-modify-path --default-toolchain "${RUST_TOOLCHAIN}" \
     && rm /tmp/rustup-init \
     && rustup component add rust-src \
-    && rustup target add x86_64-unknown-linux-gnu
+    && rustup target add "${RUST_TARGET}"
 
 COPY . /src
 WORKDIR /src
@@ -150,8 +158,8 @@ RUN cmake -S /src -B /build -G Ninja \
         -DCMAKE_CXX_COMPILER=clang++-${LLVM_VERSION} \
         -DENABLE_TESTS=0 \
         -DCOMPILER_CACHE=disabled \
-        -DPARALLEL_COMPILE_JOBS=6 \
-        -DPARALLEL_LINK_JOBS=1 \
+        -DPARALLEL_COMPILE_JOBS=${PARALLEL_COMPILE_JOBS} \
+        -DPARALLEL_LINK_JOBS=${PARALLEL_LINK_JOBS} \
     && ninja -C /build datastore \
     && llvm-strip-${LLVM_VERSION} /build/programs/datastore
 

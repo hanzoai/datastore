@@ -25,10 +25,10 @@ images:
     context: .
     dockerfile: Dockerfile
     repo: ghcr.io/hanzoai/datastore
-    # Explicit even though it is the reusable's default: DOKS has no arm64 nodes,
-    # so arm64 would be a QEMU-emulated C++ build — days, not hours — for a node
-    # pool that cannot schedule it. Revisit only when DO ships arm64 droplets.
-    platforms: [linux/amd64]
+    # Native multi-arch build via Hanzo Factory (`mode: delegate` in hanzoai/ci@v2):
+    # launches one BuildKit job per native architecture (amd64 + arm64) and joins
+    # them into a single OCI image index so arm64 nodes align with amd64 nodes.
+    platforms: [linux/amd64, linux/arm64]
 
 # NO `test:` block, and that is a deliberate statement rather than an omission.
 #
