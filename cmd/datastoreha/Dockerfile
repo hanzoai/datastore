@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Multi-arch image for hanzo-datastore-ha (unified Quasar HA supervisor + Pure-PQ ZAP gateway).
 FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine AS builder
 
@@ -9,7 +10,13 @@ RUN apk add --no-cache ca-certificates git
 
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=secret,id=gh_token \
+    if [ -s /run/secrets/gh_token ]; then \
+      export GIT_CONFIG_COUNT=1 \
+             GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/gh_token)@github.com/.insteadOf" \
+             GIT_CONFIG_VALUE_0="https://github.com/"; \
+    fi; \
+    go mod download
 
 COPY . ./
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
