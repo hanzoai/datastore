@@ -4,7 +4,8 @@ FROM --platform=$BUILDPLATFORM golang:1.27.1-alpine AS builder
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 
-RUN apk add --no-cache ca-certificates
+ENV GOPROXY=https://proxy.golang.org,direct
+RUN apk add --no-cache ca-certificates git
 
 WORKDIR /src
 COPY go.mod go.sum ./
