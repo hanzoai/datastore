@@ -80,6 +80,7 @@ type Config struct {
 	LeaseKey      string
 	LeaseTTL      time.Duration
 	RenewInterval time.Duration
+	fleetPQ       bool
 	RequirePQ     bool
 	PurePQ        bool
 	purePQSet     bool
@@ -245,6 +246,9 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		cfg.Peers = parsePeers(raw)
 	}
 
+	if err := cfg.applyFleetPQ(get); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -291,6 +295,16 @@ func (c Config) Validate() error {
 // fail-closed PQ / Pure-PQ TLS whenever cfg.RequirePQ or PurePQ is enabled
 // without a TLSConfig, or when PurePQ is requested with non-ML-DSA certificates.
 func BuildKineConfig(cfg Config, tlsCfg *tls.Config) (kine.Config, error) {
+	if cfg.fleetPQ {
+		if !cfg.RequirePQ || !cfg.PurePQ || tlsCfg == nil || tlsCfg.RootCAs == nil || tlsCfg.ServerName == "" || tlsCfg.ServerName != cfg.TLSServerName {
+			return kine.Config{}, fmt.Errorf("%w: native HA requires authenticated TLS", ErrInvalidConfig)
+		}
+		var err error
+		tlsCfg, err = fleetTLS(tlsCfg)
+		if err != nil {
+			return kine.Config{}, err
+		}
+	}
 	purePQ := cfg.PurePQ
 	if !cfg.purePQSet && !purePQ && tlsCfg != nil {
 		if (len(tlsCfg.CurvePreferences) == 1 && tlsCfg.CurvePreferences[0] == tls.MLKEM1024) ||
@@ -431,7 +445,15 @@ func LoadServerTLSConfig(certFile, keyFile, clientCAFile string) (*tls.Config, e
 // LoadServerTLSConfigForConfig builds the ZAP server TLS config honoring
 // DATASTORE_ZAP_PURE_PQ or auto-enabling Pure-PQ when loaded certs are ML-DSA.
 func LoadServerTLSConfigForConfig(cfg Config) (*tls.Config, bool, error) {
-	return loadServerTLSConfig(cfg.ZAPTLSCertFile, cfg.ZAPTLSKeyFile, cfg.ZAPClientCA, cfg.ZAPPurePQ, cfg.zapPurePQSet)
+	c, pure, err := loadServerTLSConfig(cfg.ZAPTLSCertFile, cfg.ZAPTLSKeyFile, cfg.ZAPClientCA, cfg.ZAPPurePQ, cfg.zapPurePQSet)
+	if err != nil || !cfg.fleetPQ {
+		return c, pure, err
+	}
+	if !pure || c.ClientAuth != tls.RequireAndVerifyClientCert || c.ClientCAs == nil {
+		return nil, false, fmt.Errorf("%w: native ZAP requires verified client certificates", ErrInvalidConfig)
+	}
+	c, err = fleetTLS(c)
+	return c, true, err
 }
 
 func loadServerTLSConfig(certFile, keyFile, clientCAFile string, explicitPurePQ, purePQSet bool) (*tls.Config, bool, error) {
