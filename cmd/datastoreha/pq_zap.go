@@ -8,6 +8,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -26,10 +27,13 @@ const (
 )
 
 // PQZAPGatewayConfig configures the fail-closed Post-Quantum ZAP gateway.
+// When PurePQ is true (or all configured server certificates are FIPS 204 ML-DSA),
+// the gateway enforces 100% pure post-quantum TLS 1.3 (MLKEM1024 + ML-DSA).
 type PQZAPGatewayConfig struct {
 	ListenAddr       string
 	BackendAddr      string
 	TLSConfig        *tls.Config
+	PurePQ           bool
 	FenceWrites      bool
 	WriteAuthorized  func() bool
 	DialTimeout      time.Duration
@@ -46,14 +50,17 @@ type PQZAPStats struct {
 }
 
 // PQZAPGateway terminates strict Post-Quantum ZAP connections
-// (TLS 1.3 + X25519MLKEM768 via zap-proto.io/go/transport.WrapPQListener),
-// verifies transport.VerifyPQTLSState on every connection, optionally enforces
-// fail-closed write fencing against the Quasar HA supervisor, and proxies
-// authorized traffic to the local loopback ZAP backend.
+// (Pure-PQ TLS 1.3 + MLKEM1024 + ML-DSA via zap-proto.io/go/transport.WrapPurePQListener,
+// or MLKEM1024/X25519MLKEM768 via transport.WrapPQListener), verifies PQ TLS
+// state on every connection, optionally enforces fail-closed write fencing
+// against the Quasar HA supervisor, and proxies authorized traffic to the
+// local loopback ZAP backend.
 type PQZAPGateway struct {
 	cfg              PQZAPGatewayConfig
 	rawLn            net.Listener
 	pqLn             net.Listener
+	purePQ           bool
+	clientAuth       tls.ClientAuthType
 	dialTimeout      time.Duration
 	handshakeTimeout time.Duration
 	logger           *slog.Logger
@@ -69,8 +76,75 @@ type PQZAPGateway struct {
 	proxied        atomic.Int64
 }
 
-// NewPQZAPGateway binds ListenAddr and wraps it with transport.WrapPQListener
-// (TLS 1.3 + X25519MLKEM768, fail-closed).
+func certChainIsMLDSA(cert *tls.Certificate) (bool, error) {
+	if cert == nil {
+		return false, fmt.Errorf("%w: nil certificate", transport.ErrPurePQRequired)
+	}
+	if len(cert.Certificate) > 0 {
+		for i, der := range cert.Certificate {
+			parsed, err := x509.ParseCertificate(der)
+			if err != nil {
+				return false, fmt.Errorf("%w: parse certificate[%d]: %v", transport.ErrPurePQRequired, i, err)
+			}
+			if !transport.IsPQCert(parsed) {
+				return false, nil
+			}
+		}
+		return true, nil
+	}
+	if cert.Leaf != nil {
+		return transport.IsPQCert(cert.Leaf), nil
+	}
+	return false, fmt.Errorf("%w: empty certificate", transport.ErrPurePQRequired)
+}
+
+func isMLDSATLSConfig(cfg *tls.Config) bool {
+	if cfg == nil || len(cfg.Certificates) == 0 {
+		return false
+	}
+	for i := range cfg.Certificates {
+		ok, err := certChainIsMLDSA(&cfg.Certificates[i])
+		if err != nil || !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func verifyPurePQStaticCerts(cfg *tls.Config) error {
+	if cfg == nil {
+		return nil
+	}
+	for i := range cfg.Certificates {
+		ok, err := certChainIsMLDSA(&cfg.Certificates[i])
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return fmt.Errorf("%w: configured certificate[%d] is not FIPS 204 ML-DSA", transport.ErrPurePQRequired, i)
+		}
+	}
+	return nil
+}
+
+func verifyGatewayTLSState(st *tls.ConnectionState, purePQ bool, clientAuth tls.ClientAuthType) error {
+	if !purePQ {
+		return transport.VerifyPQTLSState(st)
+	}
+	if clientAuth >= tls.RequireAnyClientCert || len(st.PeerCertificates) > 0 {
+		return transport.VerifyPurePQTLSState(st)
+	}
+	if st.Version != tls.VersionTLS13 {
+		return fmt.Errorf("%w: negotiated TLS version 0x%04x, want TLS 1.3", transport.ErrPurePQRequired, st.Version)
+	}
+	if st.CurveID != tls.MLKEM1024 {
+		return fmt.Errorf("%w: negotiated curve %v, want MLKEM1024", transport.ErrPurePQRequired, st.CurveID)
+	}
+	return nil
+}
+
+// NewPQZAPGateway binds ListenAddr and wraps it with transport.WrapPurePQListener
+// (when PurePQ is enabled or ML-DSA certs are configured) or transport.WrapPQListener.
 func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 	if cfg.ListenAddr == "" {
 		return nil, fmt.Errorf("%w: PQ ZAP ListenAddr is required", ErrInvalidConfig)
@@ -101,21 +175,47 @@ func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 		logger = slog.Default()
 	}
 
+	purePQ := cfg.PurePQ
+	if !purePQ {
+		if (len(cfg.TLSConfig.CurvePreferences) == 1 && cfg.TLSConfig.CurvePreferences[0] == tls.MLKEM1024) ||
+			(len(cfg.TLSConfig.CurvePreferences) == 0 && isMLDSATLSConfig(cfg.TLSConfig)) {
+			purePQ = true
+		}
+	}
+	if purePQ {
+		if err := verifyPurePQStaticCerts(cfg.TLSConfig); err != nil {
+			return nil, fmt.Errorf("datastoreha/pqzap: %w", err)
+		}
+	}
+
 	rawLn, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return nil, fmt.Errorf("listen PQ ZAP %s: %w", cfg.ListenAddr, err)
 	}
-	pqLn := transport.WrapPQListener(rawLn, cfg.TLSConfig)
+	var pqLn net.Listener
+	if purePQ {
+		pqLn = transport.WrapPurePQListener(rawLn, cfg.TLSConfig)
+	} else {
+		pqLn = transport.WrapPQListener(rawLn, cfg.TLSConfig)
+	}
 
 	return &PQZAPGateway{
 		cfg:              cfg,
 		rawLn:            rawLn,
 		pqLn:             pqLn,
+		purePQ:           purePQ,
+		clientAuth:       cfg.TLSConfig.ClientAuth,
 		dialTimeout:      dialTimeout,
 		handshakeTimeout: hsTimeout,
 		logger:           logger,
 		activeConns:      make(map[net.Conn]struct{}),
 	}, nil
+}
+
+// PurePQ reports whether the gateway enforces 100% pure post-quantum TLS 1.3
+// (MLKEM1024 + ML-DSA certificates).
+func (g *PQZAPGateway) PurePQ() bool {
+	return g.purePQ
 }
 
 // Addr returns the listener's bound network address.
@@ -239,9 +339,9 @@ func (g *PQZAPGateway) handleConn(ctx context.Context, conn net.Conn) {
 	}
 
 	st := tlsConn.ConnectionState()
-	if err := transport.VerifyPQTLSState(&st); err != nil {
+	if err := verifyGatewayTLSState(&st, g.purePQ, g.clientAuth); err != nil {
 		g.rejectedTLS.Add(1)
-		g.logger.Warn("PQ ZAP state verification failed (fail-closed)", "remote", conn.RemoteAddr().String(), "err", err)
+		g.logger.Warn("PQ ZAP state verification failed (fail-closed)", "remote", conn.RemoteAddr().String(), "pure_pq", g.purePQ, "err", err)
 		return
 	}
 	g.acceptedPQ.Add(1)

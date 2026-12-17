@@ -27,7 +27,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	kineTLS, err := LoadClientTLSConfig(cfg.TLSCAFile, cfg.TLSCertFile, cfg.TLSKeyFile, cfg.TLSServerName)
+	kineTLS, _, err := LoadClientTLSConfigForConfig(cfg)
 	if err != nil {
 		logger.Error("failed to load Quasar HA client TLS config", "err", err)
 		os.Exit(1)
@@ -68,16 +68,19 @@ func main() {
 	defer stop()
 
 	var gw *PQZAPGateway
+	var zapPurePQ bool
 	if pqZAPEnabled {
-		zapTLS, err := LoadServerTLSConfig(cfg.ZAPTLSCertFile, cfg.ZAPTLSKeyFile, cfg.ZAPClientCA)
+		zapTLS, purePQ, err := LoadServerTLSConfigForConfig(cfg)
 		if err != nil {
 			logger.Error("failed to load PQ ZAP TLS config (fail-closed)", "err", err)
 			os.Exit(1)
 		}
+		zapPurePQ = purePQ
 		gw, err = NewPQZAPGateway(PQZAPGatewayConfig{
 			ListenAddr:      cfg.ZAPPQListen,
 			BackendAddr:     cfg.ZAPBackendAddr,
 			TLSConfig:       zapTLS,
+			PurePQ:          zapPurePQ,
 			FenceWrites:     cfg.ZAPFenceWrites,
 			WriteAuthorized: func() bool { return sup.Status().WriteAuthorized },
 			Logger:          logger,
@@ -127,8 +130,10 @@ func main() {
 		"health_addr", cfg.HealthAddr,
 		"pq_zap_listen", cfg.ZAPPQListen,
 		"pq_zap_backend", cfg.ZAPBackendAddr,
+		"pq_zap_pure_pq", zapPurePQ,
 		"pq_zap_fence_writes", cfg.ZAPFenceWrites,
-		"require_pq_ha", cfg.RequirePQ,
+		"require_pq_ha", kineCfg.RequirePQ,
+		"pure_pq_ha", kineCfg.PurePQ,
 	)
 
 	if err := sup.Run(ctx); err != nil {
