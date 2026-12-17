@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -80,6 +81,8 @@ type Config struct {
 	LeaseTTL      time.Duration
 	RenewInterval time.Duration
 	RequirePQ     bool
+	PurePQ        bool
+	purePQSet     bool
 	TLSCAFile     string
 	TLSCertFile   string
 	TLSKeyFile    string
@@ -91,6 +94,8 @@ type Config struct {
 	ZAPTLSCertFile string
 	ZAPTLSKeyFile  string
 	ZAPClientCA    string
+	ZAPPurePQ      bool
+	zapPurePQSet   bool
 	ZAPFenceWrites bool
 }
 
@@ -209,6 +214,26 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		}
 		cfg.RequirePQ = b
 	}
+	rawHAPurePQ := get("DATASTORE_HA_PURE_PQ")
+	if rawHAPurePQ == "" {
+		rawHAPurePQ = get("HANZO_HA_PURE_PQ")
+	}
+	if rawHAPurePQ != "" {
+		b, err := parseBool(rawHAPurePQ)
+		if err != nil {
+			return Config{}, fmt.Errorf("%w: invalid DATASTORE_HA_PURE_PQ %q", ErrInvalidConfig, rawHAPurePQ)
+		}
+		cfg.PurePQ = b
+		cfg.purePQSet = true
+	}
+	if rawZAPPurePQ := get("DATASTORE_ZAP_PURE_PQ"); rawZAPPurePQ != "" {
+		b, err := parseBool(rawZAPPurePQ)
+		if err != nil {
+			return Config{}, fmt.Errorf("%w: invalid DATASTORE_ZAP_PURE_PQ %q", ErrInvalidConfig, rawZAPPurePQ)
+		}
+		cfg.ZAPPurePQ = b
+		cfg.zapPurePQSet = true
+	}
 	if raw := get("DATASTORE_ZAP_FENCE_WRITES"); raw != "" {
 		b, err := parseBool(raw)
 		if err != nil {
@@ -263,77 +288,202 @@ func (c Config) Validate() error {
 }
 
 // BuildKineConfig constructs a kine.Config for hanzod Quasar :2379 and enforces
-// fail-closed PQ TLS whenever cfg.RequirePQ is true without a TLSConfig.
+// fail-closed PQ / Pure-PQ TLS whenever cfg.RequirePQ or PurePQ is enabled
+// without a TLSConfig, or when PurePQ is requested with non-ML-DSA certificates.
 func BuildKineConfig(cfg Config, tlsCfg *tls.Config) (kine.Config, error) {
-	kcfg := kine.Config{
-		Endpoints: cfg.HAEndpoints,
-		TLSConfig: tlsCfg,
-		RequirePQ: cfg.RequirePQ,
+	purePQ := cfg.PurePQ
+	if !cfg.purePQSet && !purePQ && tlsCfg != nil {
+		if (len(tlsCfg.CurvePreferences) == 1 && tlsCfg.CurvePreferences[0] == tls.MLKEM1024) ||
+			(len(tlsCfg.CurvePreferences) == 0 && isMLDSATLSConfig(tlsCfg)) {
+			purePQ = true
+		}
 	}
-	if cfg.RequirePQ && tlsCfg == nil {
+	if (cfg.RequirePQ || purePQ) && tlsCfg == nil {
 		return kine.Config{}, kine.ErrPQConfigRequired
 	}
-	return kcfg, nil
+	if purePQ {
+		if err := verifyPurePQStaticCerts(tlsCfg); err != nil {
+			return kine.Config{}, fmt.Errorf("%w: %w", err, kine.ErrNonPQCertificate)
+		}
+		tlsCfg = kine.PurePQTLSConfig(tlsCfg)
+	}
+	return kine.Config{
+		Endpoints: cfg.HAEndpoints,
+		TLSConfig: tlsCfg,
+		RequirePQ: cfg.RequirePQ || purePQ,
+		PurePQ:    purePQ,
+	}, nil
+}
+
+func parseMLDSACAPEM(pemBytes []byte) (allMLDSA bool, count int, err error) {
+	allMLDSA = true
+	rest := pemBytes
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		parsed, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return false, count, err
+		}
+		count++
+		if !transport.IsPQCert(parsed) {
+			allMLDSA = false
+		}
+	}
+	if count == 0 {
+		return false, 0, nil
+	}
+	return allMLDSA, count, nil
 }
 
 // LoadClientTLSConfig builds a PQ-pinned client *tls.Config for kine/Quasar gRPC.
+// Automatically enables Pure-PQ (MLKEM1024 + ML-DSA) when loaded certs are ML-DSA.
 // Returns (nil, nil) when no TLS file paths are configured.
 func LoadClientTLSConfig(caFile, certFile, keyFile, serverName string) (*tls.Config, error) {
+	tlsCfg, _, err := loadClientTLSConfig(caFile, certFile, keyFile, serverName, false, false)
+	return tlsCfg, err
+}
+
+// LoadClientTLSConfigForConfig builds the kine/Quasar client TLS config honoring
+// DATASTORE_HA_PURE_PQ / HANZO_HA_PURE_PQ or auto-enabling Pure-PQ for ML-DSA certs.
+func LoadClientTLSConfigForConfig(cfg Config) (*tls.Config, bool, error) {
+	return loadClientTLSConfig(cfg.TLSCAFile, cfg.TLSCertFile, cfg.TLSKeyFile, cfg.TLSServerName, cfg.PurePQ, cfg.purePQSet)
+}
+
+func loadClientTLSConfig(caFile, certFile, keyFile, serverName string, explicitPurePQ, purePQSet bool) (*tls.Config, bool, error) {
 	if caFile == "" && certFile == "" && keyFile == "" {
-		return nil, nil
+		if (purePQSet && explicitPurePQ) || explicitPurePQ {
+			return nil, true, kine.ErrPQConfigRequired
+		}
+		return nil, false, nil
 	}
 	base := &tls.Config{
 		ServerName: serverName,
 	}
+	hasCertOrCA := false
+	allMLDSA := true
 	if caFile != "" {
 		pemData, err := os.ReadFile(caFile)
 		if err != nil {
-			return nil, fmt.Errorf("read HA TLS CA %q: %w", caFile, err)
+			return nil, false, fmt.Errorf("read HA TLS CA %q: %w", caFile, err)
 		}
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pemData) {
-			return nil, fmt.Errorf("parse HA TLS CA %q: no valid PEM certificates", caFile)
+			return nil, false, fmt.Errorf("parse HA TLS CA %q: no valid PEM certificates", caFile)
+		}
+		caMLDSA, caCount, err := parseMLDSACAPEM(pemData)
+		if err != nil || caCount == 0 {
+			return nil, false, fmt.Errorf("parse HA TLS CA %q: %w", caFile, err)
+		}
+		hasCertOrCA = true
+		if !caMLDSA {
+			allMLDSA = false
 		}
 		base.RootCAs = pool
 	}
 	if certFile != "" || keyFile != "" {
 		if certFile == "" || keyFile == "" {
-			return nil, fmt.Errorf("%w: both DATASTORE_HA_TLS_CERT and DATASTORE_HA_TLS_KEY must be set", ErrInvalidConfig)
+			return nil, false, fmt.Errorf("%w: both DATASTORE_HA_TLS_CERT and DATASTORE_HA_TLS_KEY must be set", ErrInvalidConfig)
 		}
 		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {
-			return nil, fmt.Errorf("load HA client key pair: %w", err)
+			return nil, false, fmt.Errorf("load HA client key pair: %w", err)
+		}
+		certMLDSA, err := certChainIsMLDSA(&cert)
+		if err != nil {
+			return nil, false, fmt.Errorf("inspect HA client certificate: %w", err)
+		}
+		hasCertOrCA = true
+		if !certMLDSA {
+			allMLDSA = false
 		}
 		base.Certificates = []tls.Certificate{cert}
 	}
-	return kine.PQTLSConfig(base), nil
+
+	purePQ := hasCertOrCA && allMLDSA
+	if purePQSet {
+		purePQ = explicitPurePQ
+	} else if explicitPurePQ {
+		purePQ = true
+	}
+	if purePQ {
+		if hasCertOrCA && !allMLDSA {
+			return nil, false, fmt.Errorf("%w: %w: HA TLS configuration contains non-ML-DSA certificate", transport.ErrPurePQRequired, kine.ErrNonPQCertificate)
+		}
+		return kine.PurePQTLSConfig(base), true, nil
+	}
+	return kine.PQTLSConfig(base), false, nil
 }
 
 // LoadServerTLSConfig builds a PQ-pinned server *tls.Config for the ZAP gateway.
+// Automatically enables Pure-PQ (MLKEM1024 + ML-DSA) when loaded certs are ML-DSA.
 func LoadServerTLSConfig(certFile, keyFile, clientCAFile string) (*tls.Config, error) {
+	tlsCfg, _, err := loadServerTLSConfig(certFile, keyFile, clientCAFile, false, false)
+	return tlsCfg, err
+}
+
+// LoadServerTLSConfigForConfig builds the ZAP server TLS config honoring
+// DATASTORE_ZAP_PURE_PQ or auto-enabling Pure-PQ when loaded certs are ML-DSA.
+func LoadServerTLSConfigForConfig(cfg Config) (*tls.Config, bool, error) {
+	return loadServerTLSConfig(cfg.ZAPTLSCertFile, cfg.ZAPTLSKeyFile, cfg.ZAPClientCA, cfg.ZAPPurePQ, cfg.zapPurePQSet)
+}
+
+func loadServerTLSConfig(certFile, keyFile, clientCAFile string, explicitPurePQ, purePQSet bool) (*tls.Config, bool, error) {
 	if certFile == "" || keyFile == "" {
-		return nil, fmt.Errorf("%w: DATASTORE_ZAP_TLS_CERT and DATASTORE_ZAP_TLS_KEY are required when PQ ZAP is enabled", ErrInvalidConfig)
+		return nil, false, fmt.Errorf("%w: DATASTORE_ZAP_TLS_CERT and DATASTORE_ZAP_TLS_KEY are required when PQ ZAP is enabled", ErrInvalidConfig)
 	}
 	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
-		return nil, fmt.Errorf("load ZAP server key pair: %w", err)
+		return nil, false, fmt.Errorf("load ZAP server key pair: %w", err)
+	}
+	certMLDSA, err := certChainIsMLDSA(&cert)
+	if err != nil {
+		return nil, false, fmt.Errorf("inspect ZAP server certificate: %w", err)
 	}
 	base := &tls.Config{
 		Certificates: []tls.Certificate{cert},
 	}
+	caMLDSA := true
 	if clientCAFile != "" {
 		pemData, err := os.ReadFile(clientCAFile)
 		if err != nil {
-			return nil, fmt.Errorf("read ZAP client CA %q: %w", clientCAFile, err)
+			return nil, false, fmt.Errorf("read ZAP client CA %q: %w", clientCAFile, err)
 		}
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pemData) {
-			return nil, fmt.Errorf("parse ZAP client CA %q: no valid PEM certificates", clientCAFile)
+			return nil, false, fmt.Errorf("parse ZAP client CA %q: no valid PEM certificates", clientCAFile)
+		}
+		var caCount int
+		caMLDSA, caCount, err = parseMLDSACAPEM(pemData)
+		if err != nil || caCount == 0 {
+			return nil, false, fmt.Errorf("parse ZAP client CA %q: %w", clientCAFile, err)
 		}
 		base.ClientCAs = pool
 		base.ClientAuth = tls.RequireAndVerifyClientCert
 	}
-	return transport.PQTLSConfig(base), nil
+
+	purePQ := certMLDSA && caMLDSA
+	if purePQSet {
+		purePQ = explicitPurePQ
+	} else if explicitPurePQ {
+		purePQ = true
+	}
+	if purePQ {
+		if !certMLDSA {
+			return nil, false, fmt.Errorf("%w: ZAP server certificate is not FIPS 204 ML-DSA", transport.ErrPurePQRequired)
+		}
+		if clientCAFile != "" && !caMLDSA {
+			return nil, false, fmt.Errorf("%w: ZAP client CA contains non-ML-DSA certificate", transport.ErrPurePQRequired)
+		}
+		return transport.PurePQTLSConfig(base), true, nil
+	}
+	return transport.PQTLSConfig(base), false, nil
 }
 
 // ============================================================================
