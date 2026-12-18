@@ -19,8 +19,8 @@
 # exact pinned nightly. Bump these together with that file, never alone.
 
 ARG UBUNTU_VERSION=24.04
-ARG LLVM_VERSION=21
-ARG RUST_TOOLCHAIN=nightly-2026-03-22
+ARG LLVM_VERSION=23
+ARG RUST_TOOLCHAIN=nightly-2026-11-02
 
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
@@ -165,6 +165,12 @@ RUN cmake -S /src -B /build -G Ninja \
 
 FROM ubuntu:${UBUNTU_VERSION} AS runtime
 
+LABEL org.opencontainers.image.title="Hanzo Datastore" \
+      org.opencontainers.image.description="Hanzo Datastore — columnar analytics engine with native ZAP transport and Quasar HA" \
+      org.opencontainers.image.vendor="Hanzo AI" \
+      org.opencontainers.image.source="https://github.com/hanzoai/datastore" \
+      org.opencontainers.image.version="26.11.23.9"
+
 ARG DEBIAN_FRONTEND=noninteractive
 
 # uid/gid 101 fixed on purpose and created before any package: a rootless
@@ -187,7 +193,9 @@ COPY --from=builder /build/programs/datastore /usr/bin/datastore
 # concern, not a container one.
 RUN for tool in server client local keeper extract-from-config disks su benchmark; do \
         ln -sf /usr/bin/datastore "/usr/bin/datastore-$tool"; \
-    done
+    done \
+    && ln -sf /usr/bin/datastore /usr/bin/hanzo-datastore-client \
+    && ln -sf /usr/bin/datastore /usr/bin/hanzo-datastore-local
 
 COPY --from=builder /src/programs/server/config.xml /etc/datastore-server/config.xml
 COPY --from=builder /src/programs/server/users.xml /etc/datastore-server/users.xml

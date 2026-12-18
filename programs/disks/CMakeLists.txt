@@ -19,13 +19,10 @@ set (DATASTORE_DISKS_SOURCES
     CommandHelp.cpp
     CommandTouch.cpp
     CommandGetCurrentDiskAndPath.cpp
+    CommandPackedIO.cpp
     CommandDiskUsage.cpp
     CommandWordCount.cpp
     Utils.cpp)
-
-if (DATASTORE_CLOUD)
-  set (DATASTORE_DISKS_SOURCES ${DATASTORE_DISKS_SOURCES} CommandPackedIO.cpp)
-endif ()
 
 set (DATASTORE_DISKS_LINK
     PRIVATE

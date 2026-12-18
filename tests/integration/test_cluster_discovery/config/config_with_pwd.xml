@@ -1,5 +1,4 @@
-<datastore>
-    <allow_experimental_cluster_discovery>1</allow_experimental_cluster_discovery>
+<clickhouse>
 
     <remote_servers>
         <test_auto_cluster_with_pwd>
@@ -18,4 +17,4 @@
         </test_auto_cluster_with_wrong_pwd>
     </remote_servers>
 
-</datastore>
+</clickhouse>

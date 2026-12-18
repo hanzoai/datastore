@@ -26,12 +26,12 @@ Returns the path without query string from a URL.
     {
         "Usage example",
         R"(
-SELECT path('https://hanzo.ai/docs/sql-reference/functions/url-functions/?query=value');
+SELECT path('https://hanzo.ai/docs/reference/functions/regular-functions/url-functions?query=value');
         )",
         R"(
-┌─path('https://hanzo.ai/en/sql-reference/functions/url-functions/?query=value')─┐
-│ /docs/sql-reference/functions/url-functions/                                         │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+┌─path('https://hanzo.ai/docs/reference/functions/regular-functions/url-functions?query=value')─┐
+│ /docs/reference/functions/regular-functions/url-functions                                           │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
         )"
     }
     };

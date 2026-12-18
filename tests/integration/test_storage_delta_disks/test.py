@@ -14,7 +14,7 @@ from pyspark.sql.types import (
 )
 from pyspark.sql.window import Window
 
-from helpers.cluster import DatastoreCluster
+from helpers.cluster import ClickHouseCluster
 from helpers.config_cluster import minio_secret_key
 from helpers.spark_tools import ResilientSparkSession, write_spark_log_config
 from helpers.s3_tools import (
@@ -30,10 +30,10 @@ from helpers.iceberg_utils import (
 )
 
 
-SCRIPT_DIR = "/var/lib/datastore/user_files" + os.path.join(
+SCRIPT_DIR = "/var/lib/clickhouse/user_files" + os.path.join(
     os.path.dirname(os.path.realpath(__file__))
 )
-cluster = DatastoreCluster(__file__, with_spark=True)
+cluster = ClickHouseCluster(__file__, with_spark=True)
 
 
 def get_spark(log_dir=None):
@@ -46,10 +46,11 @@ def get_spark(log_dir=None):
         )
         .config(
             "spark.sql.catalog.spark_catalog.warehouse",
-            "/var/lib/datastore/user_files",
+            "/var/lib/clickhouse/user_files",
         )
         .config("spark.driver.memory", "2g")
         .config("spark.executor.memory", "2g")
+        .config("spark.databricks.delta.writeChecksumFile.enabled", "false")
         .master("local")
     )
 
@@ -63,6 +64,9 @@ def get_spark(log_dir=None):
     return builder.getOrCreate()
 
 
+AZURE_ENDPOINT_PREFIX = "endpoint_sub_path"
+
+
 def generate_cluster_def(common_path, port, azure_container):
     worker_id = os.environ.get("PYTEST_XDIST_WORKER", "")
     suffix = f"_{worker_id}" if worker_id else ""
@@ -74,29 +78,21 @@ def generate_cluster_def(common_path, port, azure_container):
     with open(path, "w") as f:
         f.write(
             f"""
-<datastore>
+<clickhouse>
     <storage_configuration>
         <disks>
             <disk_local_common>
                 <type>local</type>
                 <path>{common_path}</path>
             </disk_local_common>
-            <disk_s3_0_common>
+            <disk_s3_common>
                 <type>s3</type>
-                <endpoint>http://minio1:9001/root/var/lib/datastore/user_files/</endpoint>
+                <endpoint>http://minio1:9001/root/var/lib/clickhouse/user_files/</endpoint>
                 <access_key_id>minio</access_key_id>
-                <secret_access_key>Datastore_Minio_P@ssw0rd</secret_access_key>
+                <secret_access_key>ClickHouse_Minio_P@ssw0rd</secret_access_key>
                 <no_sign_request>0</no_sign_request>
                 <skip_access_check>true</skip_access_check>
-            </disk_s3_0_common>
-            <disk_s3_1_common>
-                <type>s3</type>
-                <endpoint>http://minio1:9001/root/var/lib/datastore/user_files/</endpoint>
-                <access_key_id>minio</access_key_id>
-                <secret_access_key>Datastore_Minio_P@ssw0rd</secret_access_key>
-                <no_sign_request>0</no_sign_request>
-                <skip_access_check>true</skip_access_check>
-            </disk_s3_1_common>
+            </disk_s3_common>
             <disk_azure_common>
                 <type>object_storage</type>
                 <object_storage_type>azure_blob_storage</object_storage_type>
@@ -106,20 +102,21 @@ def generate_cluster_def(common_path, port, azure_container):
                 <account_name>devstoreaccount1</account_name>
                 <account_key>Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==</account_key>
             </disk_azure_common>
-            <disk_s3_0_with_cache>
+            <disk_azure_prefixed>
+                <type>object_storage</type>
+                <object_storage_type>azure_blob_storage</object_storage_type>
+                <endpoint>http://azurite1:{port}/devstoreaccount1/{azure_container}/{AZURE_ENDPOINT_PREFIX}/</endpoint>
+                <skip_access_check>true</skip_access_check>
+                <account_name>devstoreaccount1</account_name>
+                <account_key>Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==</account_key>
+            </disk_azure_prefixed>
+            <disk_s3_with_cache>
                 <type>cache</type>
-                <disk>disk_s3_0_common</disk>
-                <path>/tmp/s3_0_cache/</path>
+                <disk>disk_s3_common</disk>
+                <path>/tmp/s3_cache/</path>
                 <max_size>1000000000</max_size>
                 <skip_access_check>true</skip_access_check>
-            </disk_s3_0_with_cache>
-            <disk_s3_1_with_cache>
-                <type>cache</type>
-                <disk>disk_s3_1_common</disk>
-                <path>/tmp/s3_1_cache/</path>
-                <max_size>1000000000</max_size>
-                <skip_access_check>true</skip_access_check>
-            </disk_s3_1_with_cache>
+            </disk_s3_with_cache>
             <disk_azure_with_cache>
                 <type>cache</type>
                 <disk>disk_azure_common</disk>
@@ -129,8 +126,8 @@ def generate_cluster_def(common_path, port, azure_container):
             </disk_azure_with_cache>
         </disks>
     </storage_configuration>
-    <allowed_disks_for_table_engines>disk_s3_1_common,disk_s3_0_common,disk_local_common,disk_azure_common,disk_s3_0_with_cache,disk_s3_1_with_cache,disk_azure_with_cache</allowed_disks_for_table_engines>
-</datastore>
+    <allowed_disks_for_table_engines>disk_s3_common,disk_local_common,disk_azure_common,disk_azure_prefixed,disk_s3_with_cache,disk_azure_with_cache</allowed_disks_for_table_engines>
+</clickhouse>
 """
         )
     return path
@@ -139,7 +136,7 @@ def generate_cluster_def(common_path, port, azure_container):
 @pytest.fixture(scope="module")
 def started_cluster():
     try:
-        cluster = DatastoreCluster(__file__)
+        cluster = ClickHouseCluster(__file__)
         user_files_path = os.path.join(
             SCRIPT_DIR, f"{cluster.instances_dir_name}/node1/database/user_files"
         )
@@ -165,18 +162,6 @@ def started_cluster():
             with_minio=True,
             with_azurite=True,
             stay_alive=True,
-        )
-        cluster.add_instance(
-            "node_with_disabled_delta_kernel",
-            main_configs=[conf_path, "configs/cluster.xml"],
-            user_configs=[
-                "configs/users.xml",
-                "configs/disabled_delta_kernel.xml",
-            ],
-            with_minio=True,
-            with_azurite=True,
-            stay_alive=True,
-            with_zookeeper=True,
         )
 
         logging.info("Starting cluster...")
@@ -272,24 +257,15 @@ def get_delta_metadata(delta_metadata_file):
     return combined_json
 
 
-def get_node(cluster, use_delta_kernel):
-    if use_delta_kernel == "1":
-        return cluster.instances["node1"]
-    elif use_delta_kernel == "0":
-        return cluster.instances["node_with_disabled_delta_kernel"]
-    else:
-        assert False
-
-
 def get_uuid_str():
     return str(uuid.uuid4()).replace("-", "_")
 
 
-def get_disk_name(storage_type, use_delta_kernel, disk_suffix, with_cache=False):
+def get_disk_name(storage_type, disk_suffix, with_cache=False):
     if storage_type == "s3":
         if with_cache:
-            return f"disk_s3_{use_delta_kernel}_with_cache"
-        return f"disk_s3_{use_delta_kernel}{disk_suffix}"
+            return "disk_s3_with_cache"
+        return f"disk_s3{disk_suffix}"
     elif storage_type == "azure":
         if with_cache:
             return "disk_azure_with_cache"
@@ -305,13 +281,12 @@ def create_delta_table(
     storage_type,
     table_name,
     cluster,
-    use_delta_kernel,
     path_suffix,
     disk_suffix,
     with_cache=False,
     **kwargs,
 ):
-    disk_name = get_disk_name(storage_type, use_delta_kernel, disk_suffix, with_cache)
+    disk_name = get_disk_name(storage_type, disk_suffix, with_cache)
     instance.query(
         f"""
         DROP TABLE IF EXISTS {table_name};
@@ -342,16 +317,13 @@ def create_initial_data_file(
     return result_path
 
 
-@pytest.mark.parametrize(
-    "use_delta_kernel, storage_type",
-    [("1", "s3"), ("0", "s3"), ("1", "local"), ("0", "azure")],
-)
+@pytest.mark.parametrize("storage_type", ["s3", "local", "azure"])
 @pytest.mark.parametrize("with_cache", [False, True])
-def test_single_log_file(started_cluster, use_delta_kernel, storage_type, with_cache):
+def test_single_log_file(started_cluster, storage_type, with_cache):
     if with_cache and storage_type == "local":
         pytest.skip("Cache is not supported with local disk")
 
-    instance = get_node(started_cluster, use_delta_kernel)
+    instance = started_cluster.instances["node1"]
     spark = started_cluster.spark_session
     TABLE_NAME = f"test_single_log_file_{get_uuid_str()}"
 
@@ -373,16 +345,26 @@ def test_single_log_file(started_cluster, use_delta_kernel, storage_type, with_c
     delta_path = (
         table_path
         if storage_type == "local"
-        else f"/var/lib/datastore/user_files/{TABLE_NAME}"
+        else f"/var/lib/clickhouse/user_files/{TABLE_NAME}"
     )
     write_delta_from_file(spark, parquet_data_path, delta_path)
 
-    files = default_upload_directory(
-        started_cluster,
-        storage_type,
-        delta_path,
-        TABLE_NAME,
-    )
+    if storage_type == "azure":
+        # Azure keeps a leading slash as a part of the blob name, while the table
+        # location of `delta-kernel-rs` (`az://container/var/lib/...`) has none.
+        # Upload with relative blob names, so that they match the table path.
+        files = AzureUploader(
+            started_cluster.blob_service_client,
+            started_cluster.azure_container_name,
+            use_relpath=True,
+        ).upload_directory(delta_path, delta_path.lstrip("/"))
+    else:
+        files = default_upload_directory(
+            started_cluster,
+            storage_type,
+            delta_path,
+            TABLE_NAME,
+        )
 
     assert len(files) == 2  # 1 metadata files + 1 data file
 
@@ -391,11 +373,10 @@ def test_single_log_file(started_cluster, use_delta_kernel, storage_type, with_c
         storage_type,
         TABLE_NAME,
         started_cluster,
-        use_delta_kernel,
         (
             f"'{TABLE_NAME}'"
             if storage_type != "azure"
-            else f"'var/lib/datastore/user_files/{TABLE_NAME}'"
+            else f"'var/lib/clickhouse/user_files/{TABLE_NAME}'"
         ),
         "_common",
         with_cache=with_cache,
@@ -406,12 +387,12 @@ def test_single_log_file(started_cluster, use_delta_kernel, storage_type, with_c
         inserted_data
     )
 
-    disk_name = get_disk_name(storage_type, use_delta_kernel, "_common", with_cache)
+    disk_name = get_disk_name(storage_type, "_common", with_cache)
 
     storage_path = (
         f"{TABLE_NAME}"
         if storage_type != "azure"
-        else f"var/lib/datastore/user_files/{TABLE_NAME}"
+        else f"var/lib/clickhouse/user_files/{TABLE_NAME}"
     )
     assert instance.query(
         f"SELECT * FROM deltaLake('{storage_path}', SETTINGS disk = '{disk_name}')"
@@ -423,3 +404,89 @@ def test_single_log_file(started_cluster, use_delta_kernel, storage_type, with_c
         ) == instance.query(inserted_data)
 
     instance.query(f"DROP TABLE {TABLE_NAME}")
+
+
+@pytest.mark.parametrize("partitioned", [False, True])
+def test_writes_azure_disk_with_endpoint_prefix(started_cluster, partitioned):
+    """A disk defined with an endpoint sub-path
+    (`<endpoint>http://host:port/account/container/prefix/</endpoint>`) stores every blob
+    under `prefix/`, while the Delta log commits paths relative to the table root
+    `az://container/prefix/table`. Writes through such a disk must place the data files
+    under `prefix/table/` exactly once (no `prefix/prefix/...`, no unprefixed copy), and
+    the table must stay readable through the Delta metadata.
+    """
+    instance = started_cluster.instances["node1"]
+    spark = started_cluster.spark_session
+    table_name = f"test_writes_endpoint_prefix_{get_uuid_str()}"
+
+    # Create the initial Delta table locally and upload it under the endpoint prefix.
+    # No column mapping: written tables must keep physical column names.
+    local_path = f"/var/lib/clickhouse/user_files/{table_name}"
+    writer = (
+        generate_data(spark, 0, 10)
+        .write.mode("overwrite")
+        .option("compression", "none")
+        .format("delta")
+    )
+    if partitioned:
+        writer = writer.partitionBy("a")
+    writer.save(local_path)
+    AzureUploader(
+        started_cluster.blob_service_client,
+        started_cluster.azure_container_name,
+        use_relpath=True,
+    ).upload_directory(local_path, f"{AZURE_ENDPOINT_PREFIX}/{table_name}")
+
+    instance.query(
+        f"""
+        DROP TABLE IF EXISTS {table_name};
+        CREATE TABLE {table_name}
+        ENGINE=DeltaLake('{table_name}')
+        SETTINGS disk = 'disk_azure_prefixed'
+        """
+    )
+    assert int(instance.query(f"SELECT count() FROM {table_name}")) == 10
+
+    container_client = started_cluster.blob_service_client.get_container_client(
+        started_cluster.azure_container_name
+    )
+
+    def list_blobs(path_prefix):
+        return [
+            blob.name
+            for blob in container_client.list_blobs(name_starts_with=path_prefix)
+        ]
+
+    initial_files = set(list_blobs(f"{AZURE_ENDPOINT_PREFIX}/{table_name}/"))
+
+    instance.query(
+        f"INSERT INTO {table_name} SELECT number AS a, toString(number + 1) AS b FROM numbers(10, 10)",
+        settings={"allow_delta_lake_writes": 1},
+    )
+
+    # The data files written by ClickHouse must land under the prefixed table root,
+    # which external readers resolve `add.path` against.
+    written_files = [
+        name
+        for name in list_blobs(f"{AZURE_ENDPOINT_PREFIX}/{table_name}/")
+        if name not in initial_files and name.endswith(".parquet")
+    ]
+    expected_files = 10 if partitioned else 1
+    assert len(written_files) == expected_files, f"Written files: {written_files}"
+    if partitioned:
+        assert all(
+            name.startswith(f"{AZURE_ENDPOINT_PREFIX}/{table_name}/a=")
+            for name in written_files
+        ), f"Written files: {written_files}"
+
+    # Nothing may be written with the prefix doubled or dropped.
+    assert not list_blobs(f"{AZURE_ENDPOINT_PREFIX}/{AZURE_ENDPOINT_PREFIX}/")
+    assert not list_blobs(f"{table_name}/")
+    assert not list_blobs(f"/{AZURE_ENDPOINT_PREFIX}/")
+
+    expected = "\n".join(f"{i}\t{i + 1}" for i in range(20))
+    assert (
+        instance.query(f"SELECT a, b FROM {table_name} ORDER BY a").strip() == expected
+    )
+
+    instance.query(f"DROP TABLE {table_name}")
