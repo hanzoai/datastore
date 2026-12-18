@@ -16,6 +16,7 @@
 #include <IO/Operators.h>
 #include <IO/ReadBufferFromFileDescriptor.h>
 #include <IO/WriteBufferFromFileDescriptor.h>
+#include <IO/ReadHelpers.h>
 #include <Compression/CompressedReadBuffer.h>
 #include <Examples/datastore_examples.h>
 

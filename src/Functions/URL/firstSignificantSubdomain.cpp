@@ -27,7 +27,14 @@ For example, firstSignificantSubdomain('https://news.hanzo.ai/') = 'datastore', 
 The list of "insignificant" second-level domains and other implementation details may change in the future.
         )",
         .syntax = "firstSignificantSubdomain(url)",
-        .examples{{"firstSignificantSubdomain", "SELECT firstSignificantSubdomain('https://news.hanzo.ai/')", ""}},
+        .examples{
+            {"firstSignificantSubdomain",
+             "SELECT firstSignificantSubdomain('https://news.hanzo.ai/')",
+             R"(
+┌─firstSignificantSubdomain('https://news.hanzo.ai/')─┐
+│ datastore                                                │
+└───────────────────────────────────────────────────────────┘
+)"}},
         .introduced_in = {1, 1},
         .category = FunctionDocumentation::Category::URL
         });

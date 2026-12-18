@@ -27,6 +27,8 @@ if (BUILD_STANDALONE_KEEPER)
     # Straight list of all required sources
     datastore_add_executable(datastore-keeper ${DATASTORE_KEEPER_SOURCES})
     target_include_directories(datastore-keeper PRIVATE .)
+    # The keeper never calls registerFunctions(), and every linked function object keeps all its functions alive.
+    list (REMOVE_ITEM DATASTORE_KEEPER_LINK datastore_functions)
     target_link_libraries(datastore-keeper PUBLIC ${DATASTORE_KEEPER_LINK})
 
     set_target_properties(datastore-keeper PROPERTIES RUNTIME_OUTPUT_DIRECTORY ../)

@@ -32,11 +32,14 @@ def start_cluster():
             with_minio=True,
             macros={"replica": "node1", "shard": "shard1"},
         )
+        # node2: the substitutions file lives at /etc/metrika.xml, which has no special
+        # meaning any more, so `include_from` has to point at it explicitly.
         cluster.add_instance(
             "node2",
             main_configs=[
                 "configs/config.d/storage_configuration.xml",
                 "configs/config.d/remote_servers.xml",
+                "configs/config.d/include_from_metrika_path.xml",
             ],
             user_configs=[
                 "configs/users.d/dynamic_disk_settings.xml",
@@ -664,10 +667,13 @@ def test_dynamic_disk_security_settings(start_cluster):
         "CREATE USER IF NOT EXISTS restricted_user SETTINGS PROFILE 'default'"
     )
     node.query("GRANT CREATE TABLE, CREATE DATABASE ON *.* TO restricted_user")
+    # A table on an S3 disk defined in SQL needs the grant of the S3 source.
+    node.query("GRANT READ, WRITE ON S3 TO restricted_user")
     node.query(
         "CREATE USER IF NOT EXISTS privileged_user SETTINGS PROFILE 'allow_dynamic_disk_access'"
     )
     node.query("GRANT CREATE TABLE, CREATE DATABASE ON *.* TO privileged_user")
+    node.query("GRANT READ, WRITE ON S3 TO privileged_user")
 
     try:
         # restricted_user (default profile): from_env is blocked

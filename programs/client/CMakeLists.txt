@@ -11,6 +11,7 @@ set (DATASTORE_CLIENT_LINK
         datastore_common_io
         datastore_functions
         datastore_parsers
+        datastore_table_functions
 )
 
 if (TARGET ch_contrib::jwt-cpp)
@@ -21,9 +22,6 @@ if (ENABLE_BUZZHOUSE)
     list(APPEND DATASTORE_CLIENT_LINK PRIVATE datastore_buzzhouse_proto)
 endif()
 
-if (TARGET ch_rust::skim)
-    list(APPEND DATASTORE_CLIENT_LINK PRIVATE ch_rust::skim)
-endif()
 
 # Always use internal readpassphrase
 list(APPEND DATASTORE_CLIENT_LINK PRIVATE readpassphrase)

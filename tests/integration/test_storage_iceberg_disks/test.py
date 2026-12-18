@@ -5,7 +5,7 @@ import pyspark
 import pytest
 import uuid
 
-from helpers.cluster import DatastoreCluster
+from helpers.cluster import ClickHouseCluster
 from helpers.s3_tools import (
     AzureUploader,
     LocalUploader,
@@ -35,7 +35,7 @@ def get_spark(log_dir=None):
         .config("spark.sql.catalog.spark_catalog.type", "hadoop")
         .config(
             "spark.sql.catalog.spark_catalog.warehouse",
-            "/var/lib/datastore/user_files/iceberg_data",
+            "/var/lib/clickhouse/user_files/iceberg_data",
         )
         .config(
             "spark.sql.extensions",
@@ -65,16 +65,16 @@ def generate_cluster_def(common_path, port, azure_container):
     with open(path, "w") as f:
         f.write(
             f"""
-<datastore>
+<clickhouse>
     <storage_configuration>
         <disks>
             <disk_local_common>
                 <type>local</type>
-                <path>/var/lib/datastore/user_files/iceberg_data/default/</path>
+                <path>/var/lib/clickhouse/user_files/iceberg_data/default/</path>
             </disk_local_common>
             <disk_s3_common>
                 <type>s3</type>
-                <endpoint>http://minio1:9001/root/var/lib/datastore/user_files/iceberg_data/default/</endpoint>
+                <endpoint>http://minio1:9001/root/var/lib/clickhouse/user_files/iceberg_data/default/</endpoint>
                 <access_key_id>minio</access_key_id>
                 <secret_access_key>ClickHouse_Minio_P@ssw0rd</secret_access_key>
                 <skip_access_check>true</skip_access_check>
@@ -87,6 +87,8 @@ def generate_cluster_def(common_path, port, azure_container):
                 <skip_access_check>true</skip_access_check>
                 <account_name>devstoreaccount1</account_name>
                 <account_key>Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==</account_key>
+                <!-- Placeholder changed by test_azure_disk_client_rebuilt_only_on_change -->
+                <max_tries>10</max_tries>
             </disk_azure_common>
             <disk_s3_with_cache>
                 <type>cache</type>
@@ -105,7 +107,10 @@ def generate_cluster_def(common_path, port, azure_container):
         </disks>
     </storage_configuration>
     <allowed_disks_for_table_engines>disk_local_common,disk_s3_common,disk_azure_common,disk_s3_with_cache,disk_azure_with_cache</allowed_disks_for_table_engines>
-</datastore>
+    <remote_url_allow_hosts>
+        <host>blocked.invalid</host>
+    </remote_url_allow_hosts>
+</clickhouse>
 """
         )
     return path
@@ -114,12 +119,13 @@ def generate_cluster_def(common_path, port, azure_container):
 @pytest.fixture(scope="module")
 def started_cluster():
     try:
-        cluster = DatastoreCluster(__file__)
+        cluster = ClickHouseCluster(__file__)
         port = cluster.azurite_port
         user_files_path = os.path.join(
             SCRIPT_DIR, f"{cluster.instances_dir_name}/node1/database/user_files"
         )
         conf_path = generate_cluster_def(user_files_path + "/", port, "mycontainer")
+        cluster.disks_config_name = os.path.basename(conf_path)
 
         cluster.add_instance(
             "node1",
@@ -212,13 +218,13 @@ def test_single_iceberg_file(started_cluster, format_version, storage_type, with
     storage_path = (
         f"{TABLE_NAME}"
         if storage_type != "azure"
-        else f"var/lib/datastore/user_files/iceberg_data/default/{TABLE_NAME}"
+        else f"var/lib/clickhouse/user_files/iceberg_data/default/{TABLE_NAME}"
     )
     assert "Path suffixes" in instance.query_and_get_error(
         f"CREATE TABLE {table_name_1} ENGINE=Iceberg('../', 'Parquet') SETTINGS disk = '{disk_name}'"
     )
     assert "Path suffixes" in instance.query_and_get_error(
-        f"CREATE TABLE {table_name_1} ENGINE=Iceberg('/var/lib/datastore/user_files/default', 'Parquet') SETTINGS disk = '{disk_name}'"
+        f"CREATE TABLE {table_name_1} ENGINE=Iceberg('/var/lib/clickhouse/user_files/default', 'Parquet') SETTINGS disk = '{disk_name}'"
     )
 
     instance.query(
@@ -295,7 +301,7 @@ def test_iceberg_trivial_count_optimization(started_cluster, storage_type):
     storage_path = (
         f"{TABLE_NAME}"
         if storage_type != "azure"
-        else f"var/lib/datastore/user_files/iceberg_data/default/{TABLE_NAME}"
+        else f"var/lib/clickhouse/user_files/iceberg_data/default/{TABLE_NAME}"
     )
     ch_table = f"{TABLE_NAME}_{storage_type}_count"
     instance.query(
@@ -404,7 +410,7 @@ def test_cluster_table_function(started_cluster, storage_type, with_cache):
     table_function_expr = (
         f"iceberg('{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
         if storage_type == "s3"
-        else f"iceberg('var/lib/datastore/user_files/iceberg_data/default/{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
+        else f"iceberg('var/lib/clickhouse/user_files/iceberg_data/default/{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
     )
     select_regular = (
         instance.query(f"SELECT * FROM {table_function_expr}").strip().split()
@@ -414,7 +420,7 @@ def test_cluster_table_function(started_cluster, storage_type, with_cache):
     table_function_expr_cluster = (
         f"icebergCluster('cluster_simple', '{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
         if storage_type == "s3"
-        else f"icebergCluster('cluster_simple', 'var/lib/datastore/user_files/iceberg_data/default/{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
+        else f"icebergCluster('cluster_simple', 'var/lib/clickhouse/user_files/iceberg_data/default/{TABLE_NAME}', SETTINGS disk = '{disk_name}')"
     )
     select_cluster = (
         instance.query(f"SELECT * FROM {table_function_expr_cluster}").strip().split()
@@ -458,3 +464,61 @@ def test_cluster_table_function(started_cluster, storage_type, with_cache):
         int(instance.query(f"SELECT count() FROM {table_function_expr_cluster}"))
         == 100 * 3
     )
+
+
+def azure_clients_created(instance):
+    return int(
+        instance.query(
+            "SELECT sum(value) FROM system.events WHERE event = 'AzureClients'"
+        ).strip()
+    )
+
+
+def test_azure_disk_client_rebuilt_only_on_change(started_cluster):
+    # A table on a disk works on a copy of the disk's object storage and applies the disk's
+    # config on every query. The Azure client must be rebuilt only when something it is built
+    # from changes.
+    instance = started_cluster.instances["node1"]
+    spark = started_cluster.spark_session
+    TABLE_NAME = f"test_azure_disk_client_{get_uuid_str()}"
+
+    write_iceberg_from_df(spark, generate_data(spark, 0, 100), TABLE_NAME)
+    default_upload_directory(
+        started_cluster,
+        "azure",
+        f"/iceberg_data/default/{TABLE_NAME}/",
+        f"/iceberg_data/default/{TABLE_NAME}/",
+    )
+
+    storage_path = f"var/lib/clickhouse/user_files/iceberg_data/default/{TABLE_NAME}"
+    ch_table = f"{TABLE_NAME}_azure"
+    instance.query(
+        f"CREATE TABLE {ch_table} ENGINE=Iceberg('{storage_path}', 'Parquet') SETTINGS disk = 'disk_azure_common'"
+    )
+    assert instance.query(f"SELECT count() FROM {ch_table}").strip() == "100"
+
+    # Repeated queries must not rebuild the client.
+    before = azure_clients_created(instance)
+    for _ in range(3):
+        assert instance.query(f"SELECT count() FROM {ch_table}").strip() == "100"
+    assert azure_clients_created(instance) == before
+
+    config_path = (
+        f"/etc/clickhouse-server/config.d/{started_cluster.disks_config_name}"
+    )
+    try:
+        # An SDK retry option the client is built from: exactly one rebuild on the next
+        # query, then none.
+        instance.replace_in_config(config_path, "<max_tries>10<", "<max_tries>11<")
+        instance.query("SYSTEM RELOAD CONFIG")
+        before = azure_clients_created(instance)
+        assert instance.query(f"SELECT count() FROM {ch_table}").strip() == "100"
+        assert azure_clients_created(instance) == before + 1
+        for _ in range(3):
+            assert instance.query(f"SELECT count() FROM {ch_table}").strip() == "100"
+        assert azure_clients_created(instance) == before + 1
+    finally:
+        instance.replace_in_config(config_path, "<max_tries>11<", "<max_tries>10<")
+        instance.query("SYSTEM RELOAD CONFIG")
+
+    instance.query(f"DROP TABLE {ch_table} SYNC")

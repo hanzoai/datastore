@@ -19,8 +19,8 @@
 # exact pinned nightly. Bump these together with that file, never alone.
 
 ARG UBUNTU_VERSION=24.04
-ARG LLVM_VERSION=21
-ARG RUST_TOOLCHAIN=nightly-2026-03-22
+ARG LLVM_VERSION=23
+ARG RUST_TOOLCHAIN=nightly-2026-11-02
 
 FROM ubuntu:${UBUNTU_VERSION} AS builder
 
@@ -76,8 +76,8 @@ RUN wget -nv -O /tmp/llvm.key https://apt.llvm.org/llvm-snapshot.gpg.key \
 ENV RUSTUP_HOME=/rust/rustup CARGO_HOME=/rust/cargo
 ENV PATH=/rust/cargo/bin:${PATH}
 RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-        amd64) RUST_TARGET="x86_64-unknown-linux-gnu" ;; \
-        arm64) RUST_TARGET="aarch64-unknown-linux-gnu" ;; \
+        amd64) RUST_TARGET="x86_64-unknown-linux-gnu"; RUST_MUSL_TARGET="x86_64-unknown-linux-musl" ;; \
+        arm64) RUST_TARGET="aarch64-unknown-linux-gnu"; RUST_MUSL_TARGET="aarch64-unknown-linux-musl" ;; \
         *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
     && curl -fsSL -o /tmp/rustup-init \
@@ -86,7 +86,7 @@ RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
     && /tmp/rustup-init -y --no-modify-path --default-toolchain "${RUST_TOOLCHAIN}" \
     && rm /tmp/rustup-init \
     && rustup component add rust-src \
-    && rustup target add "${RUST_TARGET}"
+    && rustup target add "${RUST_TARGET}" "${RUST_MUSL_TARGET}"
 
 COPY . /src
 WORKDIR /src
@@ -157,6 +157,7 @@ RUN cmake -S /src -B /build -G Ninja \
         -DCMAKE_C_COMPILER=clang-${LLVM_VERSION} \
         -DCMAKE_CXX_COMPILER=clang++-${LLVM_VERSION} \
         -DENABLE_TESTS=0 \
+        -DENABLE_EMBEDDED_CA_CERTIFICATES=0 \
         -DCOMPILER_CACHE=disabled \
         -DPARALLEL_COMPILE_JOBS=${PARALLEL_COMPILE_JOBS} \
         -DPARALLEL_LINK_JOBS=${PARALLEL_LINK_JOBS} \
@@ -164,6 +165,12 @@ RUN cmake -S /src -B /build -G Ninja \
     && llvm-strip-${LLVM_VERSION} /build/programs/datastore
 
 FROM ubuntu:${UBUNTU_VERSION} AS runtime
+
+LABEL org.opencontainers.image.title="Hanzo Datastore" \
+      org.opencontainers.image.description="Hanzo Datastore — columnar analytics engine with native ZAP transport and Quasar HA" \
+      org.opencontainers.image.vendor="Hanzo AI" \
+      org.opencontainers.image.source="https://github.com/hanzoai/datastore" \
+      org.opencontainers.image.version="26.11.23.9"
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -187,7 +194,10 @@ COPY --from=builder /build/programs/datastore /usr/bin/datastore
 # concern, not a container one.
 RUN for tool in server client local keeper extract-from-config disks su benchmark; do \
         ln -sf /usr/bin/datastore "/usr/bin/datastore-$tool"; \
-    done
+    done \
+    && printf "#!/bin/sh\nexec /usr/bin/datastore-client \"\$@\"\n" > /usr/bin/hanzo-datastore-client \
+    && printf "#!/bin/sh\nexec /usr/bin/datastore-local \"\$@\"\n" > /usr/bin/hanzo-datastore-local \
+    && chmod 0755 /usr/bin/hanzo-datastore-client /usr/bin/hanzo-datastore-local
 
 COPY --from=builder /src/programs/server/config.xml /etc/datastore-server/config.xml
 COPY --from=builder /src/programs/server/users.xml /etc/datastore-server/users.xml

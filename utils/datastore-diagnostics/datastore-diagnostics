@@ -780,7 +780,7 @@ def main():
     client = DatastoreClient(
         host=args.host, port=args.port, user=args.user, password=args.password
     )
-    ds_config = DatastoreConfig.load()
+    ch_config = DatastoreConfig.load()
     version = client.datastore_version
     system_tables = [
         row[0]

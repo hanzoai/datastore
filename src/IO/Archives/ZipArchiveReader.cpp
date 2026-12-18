@@ -3,6 +3,7 @@
 #if USE_MINIZIP
 #include <IO/Archives/ZipArchiveWriter.h>
 #include <IO/ReadBufferFromFileBase.h>
+#include <Common/LockMemoryExceptionInThread.h>
 #include <Common/quoteString.h>
 #include <base/errnoToString.h>
 
@@ -179,6 +180,10 @@ namespace
             {
                 if (strm.at_end)
                     return 0;
+                /// minizip computes the size as `int32_t` from sizes stored in the archive, and a negative one
+                /// arrives here converted to a huge number.
+                if (size > static_cast<unsigned long>(std::numeric_limits<int32_t>::max())) // NOLINT(google-runtime-int)
+                    throw Exception(ErrorCodes::CANNOT_UNPACK_ARCHIVE, "Invalid size of a read from a zip archive: {}", size);
                 return strm.read_buffer->read(reinterpret_cast<char *>(buf), size);
             }
             catch (...)
@@ -215,14 +220,32 @@ namespace
             {
                 if (origin == SEEK_END)
                 {
-                    /// Our implementations of SeekableReadBuffer don't support SEEK_END,
-                    /// but the minizip library needs it, so we have to simulate it here.
-                    strm.at_end = true;
-                    return ZIP_OK;
+                    if (offset == 0)
+                    {
+                        /// Our implementations of SeekableReadBuffer don't support SEEK_END,
+                        /// but the minizip library needs it, so we have to simulate it here.
+                        strm.at_end = true;
+                        return ZIP_OK;
+                    }
+                    strm.at_end = false;
+                    offset = static_cast<ZPOS64_T>(static_cast<off_t>(strm.start_offset + strm.total_size) + static_cast<off_t>(offset));
+                    origin = SEEK_SET;
                 }
-                strm.at_end = false;
-                if (origin == SEEK_SET)
-                    offset += strm.start_offset;
+                else if (origin == SEEK_CUR)
+                {
+                    off_t cur = strm.at_end
+                        ? static_cast<off_t>(strm.start_offset + strm.total_size)
+                        : strm.read_buffer->getPosition();
+                    strm.at_end = false;
+                    offset = static_cast<ZPOS64_T>(cur + static_cast<off_t>(offset));
+                    origin = SEEK_SET;
+                }
+                else
+                {
+                    strm.at_end = false;
+                    if (origin == SEEK_SET)
+                        offset += strm.start_offset;
+                }
                 strm.read_buffer->seek(offset, origin);
                 return ZIP_OK;
             }
@@ -553,10 +576,15 @@ public:
         if (file_info.compression_method != MZ_COMPRESS_METHOD_STORE)
             throw Exception(ErrorCodes::CANNOT_SEEK_THROUGH_FILE, "Seek in compressed archive is not supported.");
 
-        int err = unzSeek64(raw_handle, off, whence);
+        int err = unzSeek64(raw_handle, new_pos, SEEK_SET);
         handle.rethrowStreamException();
         checkResult(err);
-        return unzTell64(raw_handle);
+
+        /// Discard buffered bytes from the previous position. Without this, the next read would
+        /// return stale data while getPosition() (= unzTell64() - available()) would also be wrong.
+        resetWorkingBuffer();
+
+        return new_pos;
     }
 
     bool checkIfActuallySeekable() override
@@ -595,7 +623,7 @@ private:
         if (!bytes_read)
             return false;
 
-        working_buffer = internal_buffer;
+        setWorkingBufferFromInternal();
         working_buffer.resize(bytes_read);
         return true;
     }
@@ -847,6 +875,8 @@ void ZipArchiveReader::releaseRawHandle(RawHandleWithStream handle_info)
     }
 
     std::lock_guard lock{mutex};
+    /// Called from ~HandleHolder, so growing the pool must not throw MEMORY_LIMIT_EXCEEDED.
+    LockMemoryExceptionInThread lock_memory_tracker(VariableContext::Global);
     free_handles.push_back(handle_info);
 }
 

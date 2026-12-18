@@ -54,6 +54,9 @@ set (KJ_SRCS
 
 add_library(_kj ${KJ_SRCS})
 target_include_directories(_kj SYSTEM PUBLIC ${ZAP_SOURCE_DIR})
+if (TARGET ch_contrib::ucontext)
+    target_link_libraries(_kj PUBLIC ch_contrib::ucontext)
+endif()
 
 # zap codec — dynamic reflection (used by the CapnProto data format) + the types the
 # RPC layer builds on (capability / membrane). Generated *.zap.c++ are the debranded

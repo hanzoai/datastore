@@ -3,6 +3,7 @@
 #include <base/chrono_io.h>
 #include <Common/ZooKeeper/Common.h>
 #include <Common/Exception.h>
+#include <Common/FailPoint.h>
 #include <Common/ZooKeeper/KeeperException.h>
 #include <IO/ReadBufferFromString.h>
 #include <IO/ReadHelpers.h>
@@ -31,6 +32,11 @@ namespace ErrorCodes
     extern const int QUERY_WAS_CANCELLED_BY_CLIENT;
 }
 
+namespace FailPoints
+{
+    extern const char backup_coordination_finish_zk_fail_before_op[];
+}
+
 namespace
 {
     /// The coordination version is stored in the 'start' node for each host
@@ -48,7 +54,16 @@ namespace
 
         /// Now we create the 'finish' node both if the work is done or if the error handling is done.
 
-        kCurrentVersion = 2,
+        /// Since this version the initiating host takes the named collections access decisions
+        /// before dispatching the query: a BACKUP ON CLUSTER initiator authorizes exporting the
+        /// collections against the initiating user (see `backupNamedCollections`), and a RESTORE
+        /// ON CLUSTER initiator requires the right restoring them needs (`CREATE NAMED COLLECTION`,
+        /// see `RestorerFromBackup::getRequiredAccess`). The hosts executing the dispatched query -
+        /// possibly with full access - may trust it only then: a host receiving a query dispatched
+        /// by an older initiator must neither export nor restore the collections.
+        kVersionWithNamedCollectionsAccessDecisions = 3,
+
+        kCurrentVersion = 3,
     };
 }
 
@@ -769,7 +784,7 @@ void BackupCoordinationStageSync::cancelQueryIfDisconnectedTooLong()
 
     {
         std::lock_guard lock{mutex};
-        if (state.host_with_error || ((failure_after_host_disconnected_for_seconds.count() == 0)))
+        if (state.host_with_error || (failure_after_host_disconnected_for_seconds.count() == 0))
             return;
 
         auto monotonic_now = std::chrono::steady_clock::now();
@@ -985,16 +1000,6 @@ bool BackupCoordinationStageSync::checkIfHostsReachStage(const Strings & hosts, 
 
 void BackupCoordinationStageSync::finish(bool throw_if_error)
 {
-    WithRetries::Kind retries_kind = WithRetries::kNormal;
-    if (throw_if_error)
-        retries_kind = WithRetries::kErrorHandling;
-
-    finishImpl(throw_if_error, retries_kind);
-}
-
-
-void BackupCoordinationStageSync::finishImpl(bool throw_if_error, WithRetries::Kind retries_kind)
-{
     {
         std::lock_guard lock{mutex};
 
@@ -1041,10 +1046,12 @@ void BackupCoordinationStageSync::finishImpl(bool throw_if_error, WithRetries::K
     auto component_guard = Coordination::setCurrentComponent("BackupCoordinationStageSync::finish");
     try
     {
-        auto holder = with_retries.createRetriesControlHolder("BackupCoordinationStageSync::finish", retries_kind);
+        auto holder = with_retries.createRetriesControlHolder(
+            "BackupCoordinationStageSync::finish", WithRetries::kindForThrowIfError(throw_if_error));
         holder.retries_ctl.retryLoop([&, &zookeeper = holder.faulty_zookeeper]()
         {
             with_retries.renewZooKeeper(zookeeper);
+            fiu_do_on(FailPoints::backup_coordination_finish_zk_fail_before_op, { zookeeper->forceFailureBeforeOperation(); });
             createFinishNodeAndRemoveAliveNode(zookeeper, throw_if_error);
         });
     }
@@ -1219,6 +1226,12 @@ int BackupCoordinationStageSync::getInitiatorVersion() const
 {
     std::lock_guard lock{mutex};
     return state.hosts.at(String{kInitiator}).version;
+}
+
+
+bool BackupCoordinationStageSync::doesInitiatorTakeNamedCollectionsAccessDecisions() const
+{
+    return getInitiatorVersion() >= kVersionWithNamedCollectionsAccessDecisions;
 }
 
 

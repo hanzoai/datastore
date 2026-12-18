@@ -3,7 +3,7 @@
 
 # Server may ignore some exceptions, but it still print exceptions to logs and (at least in CI) sends Error and Warning log messages to client
 # making test fail because of non-empty stderr. Ignore such log messages.
-DATASTORE_CLIENT_SERVER_LOGS_LEVEL=fatal
+CLICKHOUSE_CLIENT_SERVER_LOGS_LEVEL=fatal
 
 CURDIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=../shell_config.sh
@@ -13,11 +13,11 @@ CURDIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # (eager catalog initialization in the `DatabaseDataLake` constructor) and that no database
 # is left behind. Regression coverage for the eager-vs-lazy contract introduced together
 # with the race fix in `RestCatalog`.
-NEW_DB_NAME="${DATASTORE_DATABASE}_03913_DATALAKE"
+NEW_DB_NAME="${CLICKHOUSE_DATABASE}_03913_DATALAKE"
 
-$DATASTORE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_NAME};"
-$DATASTORE_CLIENT -q "
-SET allow_experimental_database_iceberg = 1;
+$CLICKHOUSE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_NAME};"
+$CLICKHOUSE_CLIENT -q "
+SET allow_database_iceberg = 1;
 CREATE DATABASE ${NEW_DB_NAME}
 ENGINE = DataLakeCatalog('http://rest:8181/v1', 'admin', 'password')
 SETTINGS
@@ -27,17 +27,17 @@ SETTINGS
     warehouse = 'demo';
 " > /dev/null 2>&1 && echo "CREATE DATABASE unexpectedly succeeded" || echo "CREATE failed"
 
-$DATASTORE_CLIENT -q "SELECT count() FROM system.databases WHERE name = '${NEW_DB_NAME}';"
+$CLICKHOUSE_CLIENT -q "SELECT count() FROM system.databases WHERE name = '${NEW_DB_NAME}';"
 
-$DATASTORE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_NAME};"
+$CLICKHOUSE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_NAME};"
 
 # Verify that a forbidden header (configured via http_forbid_headers) is rejected at CREATE DATABASE time.
 # The values for exact_header are defined as forbidden in tests/config/config.d/forbidden_headers.xml.
-NEW_DB_FORBIDDEN="${DATASTORE_DATABASE}_03913_FORBIDDEN"
+NEW_DB_FORBIDDEN="${CLICKHOUSE_DATABASE}_03913_FORBIDDEN"
 
-$DATASTORE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_FORBIDDEN};"
-$DATASTORE_CLIENT -q "
-SET allow_experimental_database_iceberg = 1;
+$CLICKHOUSE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_FORBIDDEN};"
+$CLICKHOUSE_CLIENT -q "
+SET allow_database_iceberg = 1;
 CREATE DATABASE ${NEW_DB_FORBIDDEN}
 ENGINE = DataLakeCatalog('http://localhost:8181/v1')
 SETTINGS
@@ -46,6 +46,6 @@ SETTINGS
     warehouse = 'demo';
 " 2>&1 | grep -o 'is forbidden'
 
-$DATASTORE_CLIENT -q "SELECT count() FROM system.databases WHERE name = '${NEW_DB_FORBIDDEN}';"
+$CLICKHOUSE_CLIENT -q "SELECT count() FROM system.databases WHERE name = '${NEW_DB_FORBIDDEN}';"
 
-$DATASTORE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_FORBIDDEN};"
+$CLICKHOUSE_CLIENT -q "DROP DATABASE IF EXISTS ${NEW_DB_FORBIDDEN};"

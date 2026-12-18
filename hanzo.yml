@@ -18,13 +18,13 @@
 # VERSION_STRING is the four-component 26.7.1.1; imgver takes three.) Naming it
 # cannot walk the series backwards: imgver publishes max(declared, published),
 # so a higher tag already at the registry still wins and gets its next patch.
-version: 26.7.1
+version: 26.11.23
 
 images:
   - name: datastore
     context: .
     dockerfile: Dockerfile
-    repo: ghcr.io/hanzoai/datastore
+    repo: oci.hanzo.ai/hanzoai/datastore
     # Native multi-arch build via Hanzo Factory (`mode: delegate` in hanzoai/ci@v2):
     # launches one BuildKit job per native architecture (amd64 + arm64) and joins
     # them into a single OCI image index so arm64 nodes align with amd64 nodes.

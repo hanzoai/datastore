@@ -1,5 +1,4 @@
-<datastore>
-    <allow_experimental_cluster_discovery>1</allow_experimental_cluster_discovery>
+<clickhouse>
     <remote_servers>
         <test_auto_cluster>
             <discovery>
@@ -20,4 +19,4 @@
             </shard>
         </two_shards>
     </remote_servers>
-</datastore>
+</clickhouse>
