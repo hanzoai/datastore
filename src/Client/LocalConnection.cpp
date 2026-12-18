@@ -451,7 +451,7 @@ void LocalConnection::sendQuery(
         /// except for plain `SET` queries which are still parsed with `ParserQuery` so
         /// users can switch back to another dialect (e.g. `SET dialect = 'clickhouse'`)
         /// without being locked into JSON-only input.
-        if (dialect == Dialect::clickhouse_json
+        if (dialect == Dialect::datastore_json
             && !isClickHouseJSONSetEscape(begin, end, state->max_query_size, state->max_parser_depth, state->max_parser_backtracks))
         {
             if (!state->enable_json_ast_dialect)

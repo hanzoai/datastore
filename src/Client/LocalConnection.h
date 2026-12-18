@@ -33,7 +33,7 @@ struct LocalQueryState
     /// use the dialect the outbound text was pinned to (see `ClientBase::pinOutboundDialect`),
     /// not the live session ones - a JSON `INSERT ... FROM input(...) SETTINGS dialect = 'clickhouse'`
     /// (or `... enable_json_ast_dialect = 0`) would otherwise be reparsed with the changed settings and fail.
-    Dialect parsed_dialect = Dialect::clickhouse;
+    Dialect parsed_dialect = Dialect::datastore;
     bool enable_json_ast_dialect = false;
     /// Parser limits and parser flags captured when the query was received, before any query-local
     /// `SETTINGS` from the query itself are applied. The `input()` initializer must reparse with the

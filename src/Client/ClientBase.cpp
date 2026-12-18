@@ -595,13 +595,13 @@ ASTPtr ClientBase::parseQuery(const char *& pos, const char * end, const Setting
     /// The Trino parser handles every `SET` form itself (including `SET SESSION` and `SET ROLE`),
     /// and the LogsQL parser has its own `SET` escape that keeps word filters such as `set error`,
     /// so they do not take the escape.
-    const bool is_set_escape = dialect != Dialect::clickhouse && dialect != Dialect::trino && dialect != Dialect::logsql
+    const bool is_set_escape = dialect != Dialect::datastore && dialect != Dialect::trino && dialect != Dialect::logsql
         && isClickHouseJSONSetEscape(
             pos, end, settings[Setting::max_query_size], settings[Setting::max_parser_depth], settings[Setting::max_parser_backtracks]);
 
     /// A plain `SET` query is an escape hatch from every non-ClickHouse dialect. Parse it
     /// with `ParserQuery` so users can switch back to another dialect.
-    if (dialect == Dialect::clickhouse_json && !is_set_escape)
+    if (dialect == Dialect::datastore_json && !is_set_escape)
     {
         if (!settings[Setting::enable_json_ast_dialect])
             throw Exception(ErrorCodes::SUPPORT_IS_DISABLED,
@@ -3202,9 +3202,9 @@ void ClientBase::processParsedSingleQuery(
         /// Capture whether this query was parsed via the `clickhouse_json` dialect or a SQL `SET` escape *before* applying any
         /// in-query `SET` (which may change `dialect`/`enable_json_ast_dialect`). The outbound
         /// transport dialect is pinned to match the outbound text in `pinOutboundDialect`.
-        current_query_parsed_as_json_dialect = client_context->getSettingsRef()[Setting::dialect] == Dialect::clickhouse_json;
+        current_query_parsed_as_json_dialect = client_context->getSettingsRef()[Setting::dialect] == Dialect::datastore_json;
         current_query_is_set_escape = !current_query_parsed_as_json_dialect
-            && client_context->getSettingsRef()[Setting::dialect] != Dialect::clickhouse
+            && client_context->getSettingsRef()[Setting::dialect] != Dialect::datastore
             && client_context->getSettingsRef()[Setting::dialect] != Dialect::trino
             && client_context->getSettingsRef()[Setting::dialect] != Dialect::logsql
             && parsed_query->as<ASTSetQuery>();
@@ -4278,7 +4278,7 @@ String ClientBase::getPrompt() const
     String dialect_indicator;
     if (client_context)
     {
-        if (const Dialect dialect = client_context->getSettingsRef()[Setting::dialect]; dialect != Dialect::clickhouse)
+        if (const Dialect dialect = client_context->getSettingsRef()[Setting::dialect]; dialect != Dialect::datastore)
             dialect_indicator = "(" + client_context->getSettingsRef()[Setting::dialect].toString() + ")";
     }
 

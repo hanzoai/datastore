@@ -1085,7 +1085,7 @@ Block MySQLHandler::describePreparedStatement(const String & statement, ResultCo
     const auto & settings = query_context->getSettingsRef();
 
     /// Only queries in the ClickHouse dialect can be analyzed here; for others the result is described at execution.
-    if (settings[Setting::dialect] != Dialect::clickhouse)
+    if (settings[Setting::dialect] != Dialect::datastore)
         return {};
 
     /// Only read-only queries returning a result set are described, as mutations must not be executed here.

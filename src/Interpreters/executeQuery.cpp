@@ -2864,7 +2864,7 @@ static BlockIO executeQueryImpl(
                 context->setSetting("use_variant_as_common_type", false);
             }
         }
-        else if (settings[Setting::dialect] == Dialect::clickhouse_json && use_request_dialect)
+        else if (settings[Setting::dialect] == Dialect::datastore_json && use_request_dialect)
         {
             /// Allow `SET` queries in plain SQL so users can switch back to another dialect
             /// without being locked into JSON-only input. The experimental gate must be

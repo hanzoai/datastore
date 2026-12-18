@@ -31,7 +31,7 @@ std::array<SettingsBool, 2> aggregationMethodSettings()
 void prepareSecondaryQuerySettings(Settings & settings)
 {
     settings.markSettingsChangedByCompatibilityAsUnchanged();
-    settings[Setting::dialect] = Dialect::clickhouse;
+    settings[Setting::dialect] = Dialect::datastore;
 }
 
 void markAggregationMethodSettingsChanged(Settings & settings)
