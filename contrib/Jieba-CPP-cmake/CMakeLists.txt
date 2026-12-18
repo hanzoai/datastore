@@ -5,7 +5,7 @@
 # using its in-tree dependencies (darts-clone/zstd) instead of the
 # dependency-discovery logic in the submodule's own build files.
 
-set(JIEBA_DIR "${ClickHouse_SOURCE_DIR}/contrib/Jieba-CPP")
+set(JIEBA_DIR "${Datastore_SOURCE_DIR}/contrib/Jieba-CPP")
 
 add_library(_jieba
     "${JIEBA_DIR}/src/jieba.cpp"
@@ -20,7 +20,7 @@ add_library(_jieba
 target_include_directories(_jieba SYSTEM PUBLIC "${JIEBA_DIR}/include")
 # darts-clone's include dir must appear before MeCab's (which also ships a darts.h
 # inside its source tree). Add it explicitly as BEFORE to win the include search race.
-target_include_directories(_jieba SYSTEM BEFORE PUBLIC "${ClickHouse_SOURCE_DIR}/contrib/darts-clone/include")
+target_include_directories(_jieba SYSTEM BEFORE PUBLIC "${Datastore_SOURCE_DIR}/contrib/darts-clone/include")
 target_include_directories(_jieba PRIVATE "${JIEBA_DIR}/data")
 target_compile_options(_jieba PRIVATE "--embed-dir=${JIEBA_DIR}/data")
 

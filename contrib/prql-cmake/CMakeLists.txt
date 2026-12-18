@@ -4,6 +4,6 @@ if (NOT ENABLE_PRQL)
     return()
 endif()
 
-clickhouse_add_rust_member(_ch_rust_prql FEATURE prql)
+datastore_add_rust_member(_ch_rust_prql FEATURE prql)
 target_include_directories(_ch_rust_prql INTERFACE include)
 add_library(ch_rust::prql ALIAS _ch_rust_prql)

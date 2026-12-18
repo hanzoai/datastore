@@ -1,4 +1,4 @@
-set(SQL_CONSOLE_SOURCE_DIR "${ClickHouse_SOURCE_DIR}/contrib/sql-console/dist-standalone")
+set(SQL_CONSOLE_SOURCE_DIR "${Datastore_SOURCE_DIR}/contrib/sql-console/dist-standalone")
 
 set(SQL_CONSOLE_DIR "${CMAKE_CURRENT_BINARY_DIR}/sql_console_compressed")
 file(MAKE_DIRECTORY "${SQL_CONSOLE_DIR}")

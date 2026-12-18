@@ -8,7 +8,7 @@ add_library (clickhouse_gpu_cudf STATIC
 gpu_island_target (clickhouse_gpu_cudf)
 
 target_include_directories (clickhouse_gpu_cudf SYSTEM PRIVATE
-    "${ClickHouse_SOURCE_DIR}/src"
+    "${Datastore_SOURCE_DIR}/src"
     "${CONFIG_INCLUDE_PATH}"
 )
 

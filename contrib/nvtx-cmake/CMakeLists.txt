@@ -7,5 +7,5 @@ endif ()
 
 add_library (_nvtx3 INTERFACE)
 target_include_directories (_nvtx3 SYSTEM INTERFACE
-    "${ClickHouse_SOURCE_DIR}/contrib/nvtx/c/include")
+    "${Datastore_SOURCE_DIR}/contrib/nvtx/c/include")
 add_library (ch_contrib::nvtx3 ALIAS _nvtx3)

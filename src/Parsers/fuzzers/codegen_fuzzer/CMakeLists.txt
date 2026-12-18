@@ -28,25 +28,25 @@ configure_file(
 # the trees are globbed whole here: this list and the trees and files that
 # generate_source_dict.sh scans are the same set.
 file(GLOB_RECURSE CODEGEN_DICT_SCANNED_SOURCES CONFIGURE_DEPENDS
-    "${ClickHouse_SOURCE_DIR}/src/Functions/*"
-    "${ClickHouse_SOURCE_DIR}/src/AggregateFunctions/*"
-    "${ClickHouse_SOURCE_DIR}/src/TableFunctions/*"
-    "${ClickHouse_SOURCE_DIR}/src/DataTypes/*"
-    "${ClickHouse_SOURCE_DIR}/src/Formats/*"
-    "${ClickHouse_SOURCE_DIR}/src/WindowFunctions/*"
+    "${Datastore_SOURCE_DIR}/src/Functions/*"
+    "${Datastore_SOURCE_DIR}/src/AggregateFunctions/*"
+    "${Datastore_SOURCE_DIR}/src/TableFunctions/*"
+    "${Datastore_SOURCE_DIR}/src/DataTypes/*"
+    "${Datastore_SOURCE_DIR}/src/Formats/*"
+    "${Datastore_SOURCE_DIR}/src/WindowFunctions/*"
 )
 list(APPEND CODEGEN_DICT_SCANNED_SOURCES
-    "${ClickHouse_SOURCE_DIR}/src/Storages/ObjectStorage/StorageObjectStorageDefinitions.h"
+    "${Datastore_SOURCE_DIR}/src/Storages/ObjectStorage/StorageObjectStorageDefinitions.h"
 )
 
 add_custom_command(
     OUTPUT
         "${CURRENT_DIR_IN_BINARY}/codegen.dict"
-    COMMAND "${ClickHouse_SOURCE_DIR}/tests/fuzz/generate_source_dict.sh" "${ClickHouse_SOURCE_DIR}" "${CURRENT_DIR_IN_BINARY}/codegen.dict"
+    COMMAND "${Datastore_SOURCE_DIR}/tests/fuzz/generate_source_dict.sh" "${Datastore_SOURCE_DIR}" "${CURRENT_DIR_IN_BINARY}/codegen.dict"
     DEPENDS
-        "${ClickHouse_SOURCE_DIR}/tests/fuzz/generate_source_dict.sh"
-        "${ClickHouse_SOURCE_DIR}/src/Parsers/CommonParsers.h"
-        "${ClickHouse_SOURCE_DIR}/tests/fuzz/dictionaries/old.dict"
+        "${Datastore_SOURCE_DIR}/tests/fuzz/generate_source_dict.sh"
+        "${Datastore_SOURCE_DIR}/src/Parsers/CommonParsers.h"
+        "${Datastore_SOURCE_DIR}/tests/fuzz/dictionaries/old.dict"
         ${CODEGEN_DICT_SCANNED_SOURCES}
 )
 

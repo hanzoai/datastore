@@ -14,7 +14,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (KVIKIO_DIR "${ClickHouse_SOURCE_DIR}/contrib/kvikio/cpp")
+set (KVIKIO_DIR "${Datastore_SOURCE_DIR}/contrib/kvikio/cpp")
 
 add_library (_kvikio
     "${KVIKIO_DIR}/src/batch.cpp"

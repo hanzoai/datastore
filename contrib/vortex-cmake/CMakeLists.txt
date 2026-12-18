@@ -17,6 +17,6 @@ if (NOT ENABLE_VORTEX OR NOT TARGET ch_contrib::arrow)
     return()
 endif()
 
-clickhouse_add_rust_member(_ch_rust_vortex FEATURE vortex)
+datastore_add_rust_member(_ch_rust_vortex FEATURE vortex)
 target_include_directories(_ch_rust_vortex INTERFACE include)
 add_library(ch_rust::vortex ALIAS _ch_rust_vortex)

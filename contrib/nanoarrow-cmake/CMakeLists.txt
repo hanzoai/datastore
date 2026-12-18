@@ -16,7 +16,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (NANOARROW_DIR "${ClickHouse_SOURCE_DIR}/contrib/nanoarrow/src/nanoarrow")
+set (NANOARROW_DIR "${Datastore_SOURCE_DIR}/contrib/nanoarrow/src/nanoarrow")
 
 add_library (_nanoarrow
     "${NANOARROW_DIR}/common/array.c"
@@ -32,7 +32,7 @@ add_library (_nanoarrow
 # `cudfArrowArrayInitFromType` - so leaving it unset would export names the cuDF sources are
 # not compiled against.
 target_include_directories (_nanoarrow SYSTEM PUBLIC
-    "${ClickHouse_SOURCE_DIR}/contrib/nanoarrow/src"
+    "${Datastore_SOURCE_DIR}/contrib/nanoarrow/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 

@@ -1,4 +1,4 @@
-set (LIBRARY_DIR "${ClickHouse_SOURCE_DIR}/contrib/ipcrypt2")
+set (LIBRARY_DIR "${Datastore_SOURCE_DIR}/contrib/ipcrypt2")
 
 set (SRCS
     "${LIBRARY_DIR}/src/ipcrypt2.c"

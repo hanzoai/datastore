@@ -76,8 +76,8 @@ RUN wget -nv -O /tmp/llvm.key https://apt.llvm.org/llvm-snapshot.gpg.key \
 ENV RUSTUP_HOME=/rust/rustup CARGO_HOME=/rust/cargo
 ENV PATH=/rust/cargo/bin:${PATH}
 RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
-        amd64) RUST_TARGET="x86_64-unknown-linux-gnu" ;; \
-        arm64) RUST_TARGET="aarch64-unknown-linux-gnu" ;; \
+        amd64) RUST_TARGET="x86_64-unknown-linux-gnu"; RUST_MUSL_TARGET="x86_64-unknown-linux-musl" ;; \
+        arm64) RUST_TARGET="aarch64-unknown-linux-gnu"; RUST_MUSL_TARGET="aarch64-unknown-linux-musl" ;; \
         *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac \
     && curl -fsSL -o /tmp/rustup-init \
@@ -86,7 +86,7 @@ RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
     && /tmp/rustup-init -y --no-modify-path --default-toolchain "${RUST_TOOLCHAIN}" \
     && rm /tmp/rustup-init \
     && rustup component add rust-src \
-    && rustup target add "${RUST_TARGET}"
+    && rustup target add "${RUST_TARGET}" "${RUST_MUSL_TARGET}"
 
 COPY . /src
 WORKDIR /src
@@ -157,6 +157,7 @@ RUN cmake -S /src -B /build -G Ninja \
         -DCMAKE_C_COMPILER=clang-${LLVM_VERSION} \
         -DCMAKE_CXX_COMPILER=clang++-${LLVM_VERSION} \
         -DENABLE_TESTS=0 \
+        -DENABLE_EMBEDDED_CA_CERTIFICATES=0 \
         -DCOMPILER_CACHE=disabled \
         -DPARALLEL_COMPILE_JOBS=${PARALLEL_COMPILE_JOBS} \
         -DPARALLEL_LINK_JOBS=${PARALLEL_LINK_JOBS} \

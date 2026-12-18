@@ -7,9 +7,9 @@ if (ENABLE_SSL)
     # CA certificates embedded into the binary. They are used as a fallback when no CA certificates
     # can be found on the filesystem, e.g. when running in a container built "from scratch".
     # The bundle is the root store maintained in the gRPC submodule (the Chromium root store in PEM format).
-    option (ENABLE_EMBEDDED_CA_CERTIFICATES "Embed CA certificates into the binary as a fallback for when the system has none" ON)
+    option (ENABLE_EMBEDDED_CA_CERTIFICATES "Embed CA certificates into the binary as a fallback for when the system has none" OFF)
     if (ENABLE_EMBEDDED_CA_CERTIFICATES)
-        set (EMBEDDED_CA_CERTIFICATES_FILE "${ClickHouse_SOURCE_DIR}/contrib/grpc/etc/roots.pem")
+        set (EMBEDDED_CA_CERTIFICATES_FILE "${Datastore_SOURCE_DIR}/contrib/grpc/etc/roots.pem")
         if (EXISTS "${EMBEDDED_CA_CERTIFICATES_FILE}")
             set_source_files_properties (src/EmbeddedCertificates.cpp PROPERTIES
                 COMPILE_DEFINITIONS POCO_EMBEDDED_CA_CERTIFICATES=1
@@ -41,9 +41,9 @@ if (ENABLE_SSL)
             -Wno-zero-as-null-pointer-constant
     )
     target_include_directories (_poco_net_ssl SYSTEM PUBLIC "include")
-    # `clickhouse_common_io` is needed for the TLS handshake profile events, the same way
+    # `datastore_common_io` is needed for the TLS handshake profile events, the same way
     # `_poco_foundation` depends on it. The resulting cycle is fine for static libraries.
-    target_link_libraries (_poco_net_ssl PRIVATE clickhouse_common_io)
+    target_link_libraries (_poco_net_ssl PRIVATE datastore_common_io)
     target_link_libraries (_poco_net_ssl PUBLIC Poco::Net Poco::Util OpenSSL::SSL OpenSSL::Crypto)
 else ()
     add_library (_poco_net_ssl INTERFACE)

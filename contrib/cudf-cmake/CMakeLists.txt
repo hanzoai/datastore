@@ -8,7 +8,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (CUDF_DIR "${ClickHouse_SOURCE_DIR}/contrib/cudf/cpp")
+set (CUDF_DIR "${Datastore_SOURCE_DIR}/contrib/cudf/cpp")
 
 # version_config.hpp and logger_macros.hpp are checked in rather than generated - see
 # contrib/rmm-cmake for how to regenerate them.
@@ -34,9 +34,9 @@ set (CUDF_INSTANTIATIONS_DIR "${CMAKE_CURRENT_BINARY_DIR}/instantiations")
 
 add_library (zstd ALIAS _zstd)
 add_library (xxhash ALIAS xxHash)
-set (ZSTD_INCLUDE_DIR "${ClickHouse_SOURCE_DIR}/contrib/zstd/lib")
+set (ZSTD_INCLUDE_DIR "${Datastore_SOURCE_DIR}/contrib/zstd/lib")
 
-include ("${ClickHouse_SOURCE_DIR}/contrib/librtcx/cmake/modules/embed.cmake")
+include ("${Datastore_SOURCE_DIR}/contrib/librtcx/cmake/modules/embed.cmake")
 
 # rtcx_embed() adds a host tool to write the blob. It cannot go through ClickHouse's C++ pipeline:
 # rtcx's sources rely on transitive standard-library includes and unbounded iterators, which this
@@ -44,9 +44,9 @@ include ("${ClickHouse_SOURCE_DIR}/contrib/librtcx/cmake/modules/embed.cmake")
 function (cudf_embed_runner_island _runner)
     gpu_island_executable (${_runner})
     target_include_directories (${_runner} SYSTEM PRIVATE
-        "${ClickHouse_SOURCE_DIR}/contrib/librtcx/include"
-        "${ClickHouse_SOURCE_DIR}/contrib/zstd/lib"
-        "${ClickHouse_SOURCE_DIR}/contrib/xxHash")
+        "${Datastore_SOURCE_DIR}/contrib/librtcx/include"
+        "${Datastore_SOURCE_DIR}/contrib/zstd/lib"
+        "${Datastore_SOURCE_DIR}/contrib/xxHash")
     target_compile_definitions (${_runner} PRIVATE XXH_INLINE_ALL)
     # rtcx/embed.hpp uses std::variant without including <variant>; libstdc++ 15 no longer
     # provides it transitively through <map> or <string>, so pre-include it here.
@@ -60,7 +60,7 @@ endfunction ()
 rtcx_add_embed (cudf_cuda_embed)
 
 rtcx_embed_includes (cudf_cuda_embed
-    SOURCE_DIRECTORY "${ClickHouse_SOURCE_DIR}/contrib/librtcx/libcxx"
+    SOURCE_DIRECTORY "${Datastore_SOURCE_DIR}/contrib/librtcx/libcxx"
     DEST_DIRECTORY librtcx/libcxx
     INCLUDE_DIRECTORIES librtcx/libcxx)
 
@@ -79,7 +79,7 @@ endforeach ()
 # ClickHouse's cccl wrapper carries all three CCCL libraries on one target, so libcudacxx's
 # include directory is named directly where upstream walks the target's interface.
 rtcx_embed_includes (cudf_cuda_embed
-    SOURCE_DIRECTORY "${ClickHouse_SOURCE_DIR}/contrib/cccl/libcudacxx/include"
+    SOURCE_DIRECTORY "${Datastore_SOURCE_DIR}/contrib/cccl/libcudacxx/include"
     DEST_DIRECTORY CCCL/libcudacxx/include
     INCLUDE_DIRECTORIES CCCL/libcudacxx/include)
 
@@ -938,10 +938,10 @@ target_include_directories (_cudf SYSTEM PUBLIC
 target_include_directories (_cudf SYSTEM PRIVATE
     "${CUDF_DIR}/src"
     "${CUDF_EMBED_DIR}"
-    "${ClickHouse_SOURCE_DIR}/contrib/zstd/lib"
+    "${Datastore_SOURCE_DIR}/contrib/zstd/lib"
     # cuDF includes rtcx's umbrella header flat as `<rtcx.hpp>`; contrib/librtcx moved it under
     # `rtcx/`, so both directories are needed.
-    "${ClickHouse_SOURCE_DIR}/contrib/librtcx/include/rtcx"
+    "${Datastore_SOURCE_DIR}/contrib/librtcx/include/rtcx"
     "${GPU_CUDA_ROOT}/include"
 )
 
@@ -997,8 +997,8 @@ target_link_libraries (_cudf PRIVATE
     $<LINK_ONLY:ch_contrib::xxHash>
 )
 target_include_directories (_cudf SYSTEM PRIVATE
-    "${ClickHouse_SOURCE_DIR}/contrib/zlib-ng"
-    "${ClickHouse_SOURCE_DIR}/contrib/xxHash"
+    "${Datastore_SOURCE_DIR}/contrib/zlib-ng"
+    "${Datastore_SOURCE_DIR}/contrib/xxHash"
 )
 
 # Every fatbin the fragments produce lands in its own section, and the linker needs to be told

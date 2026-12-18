@@ -1,13 +1,13 @@
 # The one static library of the Rust workspace: the root package re-exports every enabled member (see `src/lib.rs`), so
 # one cargo run compiles them all in parallel and one archive holds them, with the standard library and the crates they
-# share linked once. The members only add the interface targets that link it (`clickhouse_add_rust_member`).
+# share linked once. The members only add the interface targets that link it (`datastore_add_rust_member`).
 get_property(_features GLOBAL PROPERTY CLICKHOUSE_RUST_FEATURES)
 if (NOT _features)
     return()
 endif()
 
-clickhouse_import_crate(MANIFEST_PATH "${RUST_CONTRIB_WORKSPACE_MANIFEST}" FEATURES ${_features})
-clickhouse_config_crate_flags(_ch_rust_workspace)
+datastore_import_crate(MANIFEST_PATH "${RUST_CONTRIB_WORKSPACE_MANIFEST}" FEATURES ${_features})
+datastore_config_crate_flags(_ch_rust_workspace)
 
 # The build script of `delta_kernel_ffi` writes `delta_kernel_ffi.hpp` only when it runs and does not track all the crates
 # the header is generated from, so the header must not come from a shared Cargo build directory.
@@ -43,9 +43,9 @@ if (NOT CMAKE_AR MATCHES "dummy_compiler_linker" AND NOT SANITIZE AND NOT OS_DAR
     # unlike the host ld which may not support the target architecture.
     ch_find_program(_LLD_FOR_STRIP NAMES "ld.lld-${COMPILER_VERSION_MAJOR}" "ld.lld")
     if (_LLD_FOR_STRIP)
-        clickhouse_postprocess_rust_lib(_ch_rust_workspace
+        datastore_postprocess_rust_lib(_ch_rust_workspace
             STEP strip_rust_symbols
-            SCRIPT "${ClickHouse_SOURCE_DIR}/cmake/strip_rust_symbols.sh"
+            SCRIPT "${Datastore_SOURCE_DIR}/cmake/strip_rust_symbols.sh"
             ARGS "${CMAKE_AR}" "${CMAKE_OBJCOPY}" "${_LLD_FOR_STRIP}" "${NM_PATH}"
             COMMENT "Stripping internal symbols from the Rust library"
         )

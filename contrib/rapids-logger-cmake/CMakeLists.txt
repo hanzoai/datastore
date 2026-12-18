@@ -10,7 +10,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (RAPIDS_LOGGER_DIR "${ClickHouse_SOURCE_DIR}/contrib/rapids-logger")
+set (RAPIDS_LOGGER_DIR "${Datastore_SOURCE_DIR}/contrib/rapids-logger")
 
 add_library (_rapids_logger "${RAPIDS_LOGGER_DIR}/src/logger.cpp")
 

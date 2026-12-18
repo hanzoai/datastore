@@ -1,4 +1,4 @@
-set(LIBRARY_DIR "${ClickHouse_SOURCE_DIR}/contrib/MeCab/mecab")
+set(LIBRARY_DIR "${Datastore_SOURCE_DIR}/contrib/MeCab/mecab")
 
 # Source list mirrors `libmecab_la_SOURCES` in the upstream `src/Makefile.am`.
 set(SRCS

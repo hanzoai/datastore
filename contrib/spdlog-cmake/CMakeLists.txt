@@ -7,7 +7,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (SPDLOG_DIR "${ClickHouse_SOURCE_DIR}/contrib/spdlog")
+set (SPDLOG_DIR "${Datastore_SOURCE_DIR}/contrib/spdlog")
 
 add_library (_spdlog
     "${SPDLOG_DIR}/src/spdlog.cpp"

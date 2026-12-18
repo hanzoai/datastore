@@ -7,7 +7,7 @@ if (NOT USE_MUSL)
     return()
 endif()
 
-set(LIBUCONTEXT_SOURCE_DIR "${ClickHouse_SOURCE_DIR}/contrib/libucontext")
+set(LIBUCONTEXT_SOURCE_DIR "${Datastore_SOURCE_DIR}/contrib/libucontext")
 
 set(SRCS
     "${LIBUCONTEXT_SOURCE_DIR}/arch/${MUSL_ARCH}/getcontext.S"

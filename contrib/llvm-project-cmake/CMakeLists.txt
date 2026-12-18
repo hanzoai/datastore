@@ -386,7 +386,7 @@ target_include_directories(llvm-tblgen-shared PRIVATE
     ${LLVM_SOURCE_DIR}/include
     ${LLVM_BINARY_DIR}/include
     ${LLVM_SOURCE_DIR}/utils/TableGen
-    "${ClickHouse_SOURCE_DIR}/contrib/llvm-project/third-party/siphash/include"
+    "${Datastore_SOURCE_DIR}/contrib/llvm-project/third-party/siphash/include"
 )
 
 target_compile_definitions(llvm-tblgen-shared PRIVATE ${LLVM_COMPILE_DEFINITIONS})

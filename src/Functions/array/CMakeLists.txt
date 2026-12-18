@@ -21,7 +21,7 @@ if (TARGET ch_contrib::vectorscan)
 endif()
 
 if (TARGET ch_contrib::simsimd)
-    target_link_libraries(clickhouse_functions_array PRIVATE ch_contrib::simsimd)
+    target_link_libraries(datastore_functions_array PRIVATE ch_contrib::simsimd)
 endif()
 
 # Libcxx hardening means out-of-bounds checks which causes noticeable degradations for some workflows.

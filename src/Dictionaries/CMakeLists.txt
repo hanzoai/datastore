@@ -63,7 +63,7 @@ if (TARGET ch_contrib::vectorscan)
 endif()
 
 if (TARGET ch_contrib::xgboost)
-    target_link_libraries(clickhouse_dictionaries PRIVATE ch_contrib::xgboost)
+    target_link_libraries(datastore_dictionaries PRIVATE ch_contrib::xgboost)
 endif()
 
 add_subdirectory(Embedded)

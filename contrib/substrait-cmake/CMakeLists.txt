@@ -11,10 +11,10 @@ if(NOT TARGET ch_contrib::protoc)
     return()
 endif()
 
-set(Substrait_PROTO_DIR "${ClickHouse_SOURCE_DIR}/contrib/substrait/proto")
+set(Substrait_PROTO_DIR "${Datastore_SOURCE_DIR}/contrib/substrait/proto")
 
 protobuf_generate(LANGUAGE cpp OUT_VAR substrait_proto_files
-    IMPORT_DIRS "${Substrait_PROTO_DIR}" "${ClickHouse_SOURCE_DIR}/contrib/google-protobuf/src"
+    IMPORT_DIRS "${Substrait_PROTO_DIR}" "${Datastore_SOURCE_DIR}/contrib/google-protobuf/src"
     PROTOS
         "${Substrait_PROTO_DIR}/substrait/algebra.proto"
         "${Substrait_PROTO_DIR}/substrait/extensions/extensions.proto"

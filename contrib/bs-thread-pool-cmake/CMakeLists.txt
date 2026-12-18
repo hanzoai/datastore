@@ -7,5 +7,5 @@ endif ()
 
 add_library (_bs_thread_pool INTERFACE)
 target_include_directories (_bs_thread_pool SYSTEM INTERFACE
-    "${ClickHouse_SOURCE_DIR}/contrib/bs-thread-pool/include")
+    "${Datastore_SOURCE_DIR}/contrib/bs-thread-pool/include")
 add_library (ch_contrib::bs_thread_pool ALIAS _bs_thread_pool)

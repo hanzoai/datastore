@@ -8,7 +8,7 @@
 # ClickHouse also links (contrib/libdeflate-cmake), so each of them is renamed by a header that every translation
 # unit of the fork includes first, and that `include/gdeflate.h` includes for ClickHouse.
 
-set(LIBRARY_DIR "${ClickHouse_SOURCE_DIR}/contrib/gdeflate")
+set(LIBRARY_DIR "${Datastore_SOURCE_DIR}/contrib/gdeflate")
 
 # The architecture-specific code is pulled in via headers from these translation units, so the same source list
 # builds on every target; the per-arch cpu_features.c files compile to nothing on a foreign architecture.

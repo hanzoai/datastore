@@ -67,7 +67,7 @@ if (ENABLE_TESTS OR ENABLE_BENCHMARKS)
         add_dependencies (clickhouse-microbenchmarks-objects ${object_target})
 
         if (ENABLE_BENCHMARKS)
-            clickhouse_add_executable (${target} EXCLUDE_FROM_ALL $<TARGET_OBJECTS:${object_target}>)
+            datastore_add_executable (${target} EXCLUDE_FROM_ALL $<TARGET_OBJECTS:${object_target}>)
             target_link_libraries (${target} PRIVATE
                 ch_contrib::gbenchmark_all
                 ${MICROBENCHMARK_LIBRARIES})
@@ -1042,7 +1042,7 @@ if (TARGET ch_rust::vortex)
     # Last in the link line for the same reason as delta_kernel_rs above: the crate carries its own
     # zstd and our contrib has to win.
     target_include_directories(dbms PRIVATE $<TARGET_PROPERTY:ch_rust::vortex,INTERFACE_INCLUDE_DIRECTORIES>)
-    target_link_libraries(clickhouse_common_io PRIVATE ch_rust::vortex)
+    target_link_libraries(datastore_common_io PRIVATE ch_rust::vortex)
     target_link_libraries(dbms PRIVATE ch_rust::vortex)
 endif ()
 

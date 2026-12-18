@@ -9,7 +9,7 @@
 # directory is done), so the whole directory has to sit inside that window; wrapping just the
 # targets does not work.
 
-set(LIBRARY_DIR "${ClickHouse_SOURCE_DIR}/contrib/flatbuffers")
+set(LIBRARY_DIR "${Datastore_SOURCE_DIR}/contrib/flatbuffers")
 
 set(FLATBUFFERS_SRCS
   ${LIBRARY_DIR}/src/idl_parser.cpp

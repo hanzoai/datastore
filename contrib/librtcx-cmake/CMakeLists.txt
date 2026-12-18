@@ -10,7 +10,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (RTCX_DIR "${ClickHouse_SOURCE_DIR}/contrib/librtcx")
+set (RTCX_DIR "${Datastore_SOURCE_DIR}/contrib/librtcx")
 
 # GPU_NVRTC_* and GPU_NVJITLINK_* are resolved in cmake/cuda.cmake, by explicit path.
 # Searching for them here would trip ci/jobs/scripts/check_style/check_cpp.sh.
@@ -36,7 +36,7 @@ target_include_directories (_rtcx SYSTEM PRIVATE "${GPU_CUDA_ROOT}/include")
 # global-group and would hand this island target global-group's INTERFACE_COMPILE_OPTIONS,
 # -Werror among them - which nvcc reads as taking a value and applies to the next argument.
 # The header comes in through target_include_directories instead.
-target_include_directories (_rtcx SYSTEM PRIVATE "${ClickHouse_SOURCE_DIR}/contrib/zstd/lib")
+target_include_directories (_rtcx SYSTEM PRIVATE "${Datastore_SOURCE_DIR}/contrib/zstd/lib")
 target_link_libraries (_rtcx PUBLIC
     $<LINK_ONLY:ch_contrib::zstd>
     "${GPU_NVRTC_LIBRARY}"

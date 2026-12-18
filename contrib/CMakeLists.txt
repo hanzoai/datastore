@@ -131,7 +131,6 @@ add_contrib (delta-kernel-rs-cmake delta-kernel-rs)
 # chdig (the Datastore "dig" TUI debugger) and its datastore-rs Rust client dependency are a
 # third-party Datastore tool — removed from datastore (USE_CHDIG=0; the `datastore dig` entry
 # point compiles out). This also strips the bulk of vendored datastore-* strings from the binary.
-add_contrib (wasmedge-cmake wasmedge)
 
 # Members of the cargo workspace in `rust-contrib-workspace`
 if (ENABLE_RUST AND OS_FREEBSD)

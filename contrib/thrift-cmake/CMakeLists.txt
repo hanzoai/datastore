@@ -84,7 +84,7 @@ include_directories("${CMAKE_CURRENT_BINARY_DIR}")
 
 add_library(_thrift_minimal ${thriftcpp_minimal_SOURCES})
 add_library(ch_contrib::thrift_minimal ALIAS _thrift_minimal)
-target_include_directories(_thrift_minimal SYSTEM PUBLIC "${ClickHouse_SOURCE_DIR}/contrib/thrift/lib/cpp/src" ${CMAKE_CURRENT_BINARY_DIR})
+target_include_directories(_thrift_minimal SYSTEM PUBLIC "${Datastore_SOURCE_DIR}/contrib/thrift/lib/cpp/src" ${CMAKE_CURRENT_BINARY_DIR})
 
 option(ENABLE_THRIFT "Enable Thrift" ${ENABLE_LIBRARIES})
 

@@ -256,7 +256,7 @@ set(RUST_VENDOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust_vendor")
 
 # Every member of the workspace is imported with exactly this path: corrosion names the cargo target directory
 # after the manifest path string, so this is what makes them share one.
-set(RUST_CONTRIB_WORKSPACE_MANIFEST "${ClickHouse_SOURCE_DIR}/contrib/rust-contrib-workspace/Cargo.toml" CACHE INTERNAL "Rust config")
+set(RUST_CONTRIB_WORKSPACE_MANIFEST "${Datastore_SOURCE_DIR}/contrib/rust-contrib-workspace/Cargo.toml" CACHE INTERNAL "Rust config")
 
 # Sanitizer instrumentation combined with opt-level=3 and the default codegen-units=16
 # causes LLVM to use too much memory while compiling large crates like cranelift-codegen
@@ -645,10 +645,10 @@ endfunction()
 # workspace, `_ch_rust_workspace` (imported by `contrib/rust-contrib-workspace` after every member), and enables the
 # feature of the root package that re-exports the member.
 #
-#     clickhouse_add_rust_member(<crate> FEATURE <feature> [BUILD_DEPENDS <target> ...])
+#     datastore_add_rust_member(<crate> FEATURE <feature> [BUILD_DEPENDS <target> ...])
 #
 # BUILD_DEPENDS are targets the cargo run needs to be built first, such as libraries a build script looks for.
-function(clickhouse_add_rust_member crate)
+function(datastore_add_rust_member crate)
     cmake_parse_arguments(ARG "" "FEATURE" "BUILD_DEPENDS" ${ARGN})
     add_library(${crate} INTERFACE)
     target_link_libraries(${crate} INTERFACE _ch_rust_workspace)

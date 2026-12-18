@@ -75,10 +75,10 @@ else ()
     set(FLATC_EXECUTABLE $<TARGET_FILE:flatc>)
 endif()
 
-set(ARROW_FORMAT_DIR "${ClickHouse_SOURCE_DIR}/contrib/arrow/format")
+set(ARROW_FORMAT_DIR "${Datastore_SOURCE_DIR}/contrib/arrow/format")
 # The bindings live in a "generated" subdirectory of the include directory, because that is how
 # Arrow's sources spell them: #include "generated/Message_generated.h".
-set(ARROW_IPC_GENERATED_INCLUDE_DIR "${ClickHouse_BINARY_DIR}/contrib/flatbuffers")
+set(ARROW_IPC_GENERATED_INCLUDE_DIR "${Datastore_BINARY_DIR}/contrib/flatbuffers")
 set(ARROW_IPC_GENERATED_DIR "${ARROW_IPC_GENERATED_INCLUDE_DIR}/generated")
 
 set(ARROW_FBS

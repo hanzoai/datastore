@@ -18,7 +18,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (CCCL_DIR "${ClickHouse_SOURCE_DIR}/contrib/cccl")
+set (CCCL_DIR "${Datastore_SOURCE_DIR}/contrib/cccl")
 
 add_library (_cccl INTERFACE)
 target_include_directories (_cccl SYSTEM BEFORE INTERFACE

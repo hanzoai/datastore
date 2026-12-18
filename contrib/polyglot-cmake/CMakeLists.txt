@@ -4,6 +4,6 @@ if (NOT ENABLE_POLYGLOT)
     return()
 endif()
 
-clickhouse_add_rust_member(_ch_rust_polyglot FEATURE polyglot)
+datastore_add_rust_member(_ch_rust_polyglot FEATURE polyglot)
 target_include_directories(_ch_rust_polyglot INTERFACE include)
 add_library(ch_rust::polyglot ALIAS _ch_rust_polyglot)

@@ -61,7 +61,7 @@ if (NOT ARCH_AARCH64 OR NOT ENABLE_LLVM_LIBC_MATH OR SANITIZE)
     return()
 endif()
 
-set(AOR_SOURCE_DIR "${ClickHouse_SOURCE_DIR}/contrib/optimized-routines")
+set(AOR_SOURCE_DIR "${Datastore_SOURCE_DIR}/contrib/optimized-routines")
 
 set(SRCS
     "${CMAKE_CURRENT_SOURCE_DIR}/dispatch.c"

@@ -7,5 +7,5 @@ endif ()
 
 add_library (_dlpack INTERFACE)
 target_include_directories (_dlpack SYSTEM INTERFACE
-    "${ClickHouse_SOURCE_DIR}/contrib/dlpack/include")
+    "${Datastore_SOURCE_DIR}/contrib/dlpack/include")
 add_library (ch_contrib::dlpack ALIAS _dlpack)

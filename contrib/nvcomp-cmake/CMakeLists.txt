@@ -7,7 +7,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (GPU_NVCOMP_ROOT "${ClickHouse_SOURCE_DIR}/contrib/nvcomp"
+set (GPU_NVCOMP_ROOT "${Datastore_SOURCE_DIR}/contrib/nvcomp"
     CACHE PATH "Root of an nvcomp install, laid out as include/ and lib/")
 
 set (NVCOMP_INCLUDE_DIR "${GPU_NVCOMP_ROOT}/include")

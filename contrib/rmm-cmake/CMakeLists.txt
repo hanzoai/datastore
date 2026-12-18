@@ -17,7 +17,7 @@ if (NOT ENABLE_GPU)
     return ()
 endif ()
 
-set (RMM_DIR "${ClickHouse_SOURCE_DIR}/contrib/rmm/cpp")
+set (RMM_DIR "${Datastore_SOURCE_DIR}/contrib/rmm/cpp")
 
 set (RMM_SOURCES
     "${RMM_DIR}/src/aligned.cpp"
