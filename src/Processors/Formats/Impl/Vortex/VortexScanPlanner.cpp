@@ -89,7 +89,7 @@ VortexExpressionPtr buildFilter(
     if (filter_info.current_schema_column_mapper && filter_info.column_mapper)
     {
         file_column_names.emplace();
-        const auto & file_names_by_field_id = filter_info.column_mapper->getFieldIdToClickHouseName();
+        const auto & file_names_by_field_id = filter_info.column_mapper->getFieldIdToDatastoreName();
         for (const auto & [name, field_id] : filter_info.current_schema_column_mapper->getStorageColumnEncoding())
             if (auto it = file_names_by_field_id.find(field_id); it != file_names_by_field_id.end())
                 file_column_names->emplace(name, it->second);

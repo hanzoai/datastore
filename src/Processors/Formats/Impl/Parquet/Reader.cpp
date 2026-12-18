@@ -1055,7 +1055,7 @@ void Reader::prefilterAndInitRowGroups(const RowGroupSelection & row_group_selec
                 : format_filter_info->column_mapper.get();
             if (query_side_column_mapper && format_filter_info->column_mapper)
                 *clickhouse_to_parquet_name
-                    = query_side_column_mapper->makeMapping(format_filter_info->column_mapper->getFieldIdToClickHouseName()).first;
+                    = query_side_column_mapper->makeMapping(format_filter_info->column_mapper->getFieldIdToDatastoreName()).first;
         }
         return *clickhouse_to_parquet_name;
     };

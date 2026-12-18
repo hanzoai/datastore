@@ -1301,7 +1301,7 @@ void SchemaConverter::processSubtreeTuple(TraversalNode & node)
 
     /// Only for a struct that is the field of the mapper with its id: one with another id can have the same name.
     if (column_mapper && column_mapper->hasIcebergInitialDefaults() && node.element->__isset.field_id
-        && column_mapper->getFieldIdToClickHouseName().contains(node.element->field_id))
+        && column_mapper->getFieldIdToDatastoreName().contains(node.element->field_id))
         struct_field_ids[node.name] = std::move(element_field_ids);
 
     if (!node.requested)
