@@ -23,6 +23,14 @@ else
     DO_CHOWN=0
 fi
 
+# Skip `datastore su` when already running as the target UID:GID (non-root Kubernetes pods);
+# musl static `datastore su` fails setgid(gid) without CAP_SETGID even when gid == getgid().
+if [[ "$(id -u)" != "$USER" || "$(id -g)" != "$GROUP" ]]; then
+    SU_CMD=( datastore su "${USER}:${GROUP}" )
+else
+    SU_CMD=()
+fi
+
 # set some vars
 DATASTORE_CONFIG="${DATASTORE_CONFIG:-/etc/datastore-server/config.xml}"
 
@@ -70,7 +78,7 @@ function create_directory_and_do_chown() {
         # if DO_CHOWN=0 it means that the system does not map root user to "admin" permissions
         # it mainly happens on NFS mounts where root==nobody for security reasons
         # thus mkdir MUST run with user id/gid and not from nobody that has zero permissions
-        mkdir=( datastore su "${USER}:${GROUP}" mkdir )
+        mkdir=( "${SU_CMD[@]}" mkdir )
     fi
     if ! "${mkdir[@]}" -p "$dir"; then
         echo "Couldn't create necessary directory: $dir"
@@ -198,7 +206,7 @@ function init_db() {
             # Listen only on localhost until the initialization is done
             # NOTE: must use subcommand "datastore server" not symlink "datastore-server"
             # because the upstream binary only recognizes "clickhouse-*" prefixed symlinks for multicall dispatch
-            datastore su "${USER}:${GROUP}" /usr/bin/datastore server --config-file="$DATASTORE_CONFIG" -- --listen_host=127.0.0.1 &
+            "${SU_CMD[@]}" /usr/bin/datastore server --config-file="$DATASTORE_CONFIG" -- --listen_host=127.0.0.1 &
             pid="$!"
 
             # check if server is ready to accept connections
@@ -329,14 +337,14 @@ if [[ $# -lt 1 ]] || [[ "$1" == "--"* ]]; then
     # inspired by postgres, mariadb etc. entrypoints
     # It is necessary to pass the docker library consistency test
     manage_directories
-    manage_user
+    manage_datastore_user
     init_db
 
     # This replaces the shell script with the server:
     # NOTE: must use subcommand syntax — the upstream binary's multicall dispatch only
     # recognises "clickhouse-*" prefixed symlinks, so "datastore-server" falls
     # through to the default "local" mode. Using "datastore server" works correctly.
-    exec datastore su "${USER}:${GROUP}" /usr/bin/datastore server --config-file="$DATASTORE_CONFIG" "$@"
+    exec "${SU_CMD[@]}" /usr/bin/datastore server --config-file="$DATASTORE_CONFIG" "$@"
 fi
 
 # Otherwise, we assume the user want to run his own process, for example a `bash` shell to explore this image
