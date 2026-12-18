@@ -195,8 +195,9 @@ COPY --from=builder /build/programs/datastore /usr/bin/datastore
 RUN for tool in server client local keeper extract-from-config disks su benchmark; do \
         ln -sf /usr/bin/datastore "/usr/bin/datastore-$tool"; \
     done \
-    && ln -sf /usr/bin/datastore /usr/bin/hanzo-datastore-client \
-    && ln -sf /usr/bin/datastore /usr/bin/hanzo-datastore-local
+    && printf "#!/bin/sh\nexec /usr/bin/datastore-client \"\$@\"\n" > /usr/bin/hanzo-datastore-client \
+    && printf "#!/bin/sh\nexec /usr/bin/datastore-local \"\$@\"\n" > /usr/bin/hanzo-datastore-local \
+    && chmod 0755 /usr/bin/hanzo-datastore-client /usr/bin/hanzo-datastore-local
 
 COPY --from=builder /src/programs/server/config.xml /etc/datastore-server/config.xml
 COPY --from=builder /src/programs/server/users.xml /etc/datastore-server/users.xml
