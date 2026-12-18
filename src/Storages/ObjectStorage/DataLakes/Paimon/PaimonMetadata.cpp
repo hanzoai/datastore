@@ -1514,7 +1514,7 @@ PaimonMetadata::FileSchemaMapping PaimonMetadata::getDataFileSchemaMapping(Int64
         auto & outputs = transform->getOutputs();
         for (const auto & field : read_schema.fields)
         {
-            const auto & type = field.type.clickhouse_data_type;
+            const auto & type = field.type.datastore_data_type;
             if (auto it = file_names_by_id.find(field.id); it != file_names_by_id.end())
             {
                 const auto * node = &transform->addInput(it->second, type);
@@ -1534,7 +1534,7 @@ PaimonMetadata::FileSchemaMapping PaimonMetadata::getDataFileSchemaMapping(Int64
         {
             const auto file_field = file_fields->getObject(0);
             transform->addInput(
-                file_field->getValue<String>("name"), Paimon::DataType::parse(file_field, "type").clickhouse_data_type);
+                file_field->getValue<String>("name"), Paimon::DataType::parse(file_field, "type").datastore_data_type);
         }
         mapping.transform = std::move(transform);
     }

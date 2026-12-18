@@ -298,7 +298,7 @@ struct DataType
                     element_names.push_back(field->getValue<String>("name"));
                     element_types.push_back(parse(field, "type").datastore_data_type);
                 }
-                type.clickhouse_data_type = std::make_shared<DataTypeTuple>(element_types, element_names);
+                type.datastore_data_type = std::make_shared<DataTypeTuple>(element_types, element_names);
             }
             else
             {
