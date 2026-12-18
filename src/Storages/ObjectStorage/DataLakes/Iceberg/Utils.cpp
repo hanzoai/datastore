@@ -2462,7 +2462,7 @@ KeyDescription getSortingKeyDescriptionFromMetadata(Poco::JSON::Object::Ptr meta
         std::optional<TransformAndArgument> clickhouse_transform_name;
         try
         {
-            datastore_transform_name = parseTransformAndArgument(iceberg_transform_name);
+            clickhouse_transform_name = parseTransformAndArgument(iceberg_transform_name);
         }
         catch (const Exception & e)
         {

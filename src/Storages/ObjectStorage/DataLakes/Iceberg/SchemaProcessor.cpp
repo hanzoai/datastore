@@ -991,10 +991,10 @@ void IcebergSchemaProcessor::checkTableSchemas(const Poco::JSON::Object & metada
 void IcebergSchemaProcessor::dropCachedSchema(Int32 schema_id)
 {
     iceberg_table_schemas_by_ids.erase(schema_id);
-    clickhouse_table_schemas_by_ids.erase(schema_id);
+    datastore_table_schemas_by_ids.erase(schema_id);
     std::erase_if(transform_dags_by_ids, [schema_id](const auto & item) { return item.first.first == schema_id || item.first.second == schema_id; });
-    std::erase_if(clickhouse_types_by_source_ids, [schema_id](const auto & item) { return item.first.first == schema_id; });
-    std::erase_if(clickhouse_ids_by_source_names, [schema_id](const auto & item) { return item.first.first == schema_id; });
+    std::erase_if(datastore_types_by_source_ids, [schema_id](const auto & item) { return item.first.first == schema_id; });
+    std::erase_if(datastore_ids_by_source_names, [schema_id](const auto & item) { return item.first.first == schema_id; });
 }
 
 void IcebergSchemaProcessor::addIcebergTableSchema(
@@ -1125,10 +1125,10 @@ void IcebergSchemaProcessor::addIcebergTableSchema(
         current_full_name = name;
         auto type = getFieldType(field, f_type, required, current_full_name, true);
         clickhouse_schema->push_back(NameAndTypePair{name, type});
-        clickhouse_types_by_source_ids[{schema_id, field->getValue<Int32>(f_id)}] = NameAndTypePair{current_full_name, type};
-        clickhouse_ids_by_source_names[{schema_id, current_full_name}] = field->getValue<Int32>(f_id);
+        datastore_types_by_source_ids[{schema_id, field->getValue<Int32>(f_id)}] = NameAndTypePair{current_full_name, type};
+        datastore_ids_by_source_names[{schema_id, current_full_name}] = field->getValue<Int32>(f_id);
     }
-    clickhouse_table_schemas_by_ids[schema_id] = clickhouse_schema;
+    datastore_table_schemas_by_ids[schema_id] = clickhouse_schema;
     iceberg_table_schemas_by_ids[schema_id] = schema_ptr;
     if (source == SchemaSource::ManifestFile)
         manifest_sourced_schema_ids.insert(schema_id);

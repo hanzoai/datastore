@@ -879,7 +879,7 @@ bool mayBeLocalClickHouseDictionarySource(const ASTCreateQuery & query, ContextP
     if (!config->getString(prefix + ".name", "").empty())
         return true;
 
-    auto info = getInfoIfClickHouseDictionarySource(config, context->getGlobalContext());
+    auto info = getInfoIfDatastoreDictionarySource(config, context->getGlobalContext());
     if (!info)
         return false;
 

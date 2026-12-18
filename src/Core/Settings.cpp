@@ -12518,7 +12518,7 @@ struct ResolvedCompatibilityChange
     SettingsChangesHistory::SettingChange::CompatibilitySetting compatibility_mode;
 };
 
-using ResolvedCompatibilityHistory = std::vector<std::pair<ClickHouseVersion, std::vector<ResolvedCompatibilityChange>>>;
+using ResolvedCompatibilityHistory = std::vector<std::pair<DatastoreVersion, std::vector<ResolvedCompatibilityChange>>>;
 
 const ResolvedCompatibilityHistory & getResolvedCompatibilityHistory()
 {
