@@ -192,6 +192,9 @@
 #    include <Common/LibSSHLogger.h>
 #endif
 
+#ifndef USE_GRPC
+#define USE_GRPC 0
+#endif
 #if USE_ZAP
 #include <Server/ZapServer.h>
 #endif
