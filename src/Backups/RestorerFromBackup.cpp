@@ -94,7 +94,7 @@ namespace
         if (table_name.database != DatabaseCatalog::SYSTEM_DATABASE)
             return false;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         /// `system.masking_policies` backs an access entity, so it belongs to this list.
         if (table_name.table == "masking_policies")
             return true;

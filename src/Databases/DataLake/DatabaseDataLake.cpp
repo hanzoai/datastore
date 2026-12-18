@@ -588,7 +588,7 @@ std::shared_ptr<DataLake::ICatalog> DatabaseDataLake::getCatalog() const
                 ErrorCodes::ACCESS_DENIED,
                 "DataLakeCatalog database is inaccessible: its catalog uses server-managed credentials that are "
                 "restricted for user queries and could not be resolved when the database was loaded from metadata. "
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                 "Recreate the database with explicit catalog credentials (for a Glue catalog, an IAM role via "
                 "aws_role_arn = '...'; for a BigLake catalog, a Google ADC triple). Reason: {}",
 #else

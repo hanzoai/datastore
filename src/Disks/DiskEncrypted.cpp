@@ -74,7 +74,7 @@ namespace
         /// a definition of a disk) knows that the elements with these names are read even when they are absent.
         config.has(config_prefix + ".key");
         config.has(config_prefix + ".key_hex");
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         config.has(config_prefix + ".key_aws");
         config.has(config_prefix + ".key_gcp");
         config.has(config_prefix + ".key_azure");

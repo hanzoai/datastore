@@ -305,7 +305,7 @@ void registerBackupEngineAzureBlobStorage(BackupFactory & factory)
                 params.write_settings,
                 params.context);
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             auto snapshot_reader_creator = [&](const String & endpoint, const String & blob_namespace)
             {
                 return std::make_shared<BackupReaderAzureBlobStorage>(

@@ -214,7 +214,7 @@ TEST(IcebergSchemaProcessor, ConflictingManifestSchemaToleratedWhenEnabled)
         from_manifest, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/true));
 
     /// The metadata.json copy must win: the field keeps the timestamptz type.
-    auto schema = processor.getClickHouseTableSchemaById(0);
+    auto schema = processor.getDatastoreTableSchemaById(0);
     ASSERT_EQ(schema->size(), 1u);
     EXPECT_EQ(schema->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
 }
@@ -254,7 +254,7 @@ TEST(IcebergSchemaProcessor, ManifestSchemaWithNewIdRegistersNormally)
     IcebergSchemaProcessor processor;
     EXPECT_NO_THROW(processor.addIcebergTableSchema(
         from_manifest, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/true));
-    EXPECT_TRUE(processor.hasClickHouseTableSchemaById(5));
+    EXPECT_TRUE(processor.hasDatastoreTableSchemaById(5));
 }
 
 /// The maintenance entrypoints (`remove_orphan_files`, `expire_snapshots`, manifest compaction) can
@@ -277,7 +277,7 @@ TEST(IcebergSchemaProcessor, ManifestHeaderRegisteredFirstIsReplacedByMetadata)
 
     EXPECT_NO_THROW(processor.addIcebergTableSchema(from_metadata));
 
-    auto schema = processor.getClickHouseTableSchemaById(0);
+    auto schema = processor.getDatastoreTableSchemaById(0);
     ASSERT_EQ(schema->size(), 1u);
     EXPECT_EQ(schema->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
     EXPECT_EQ(processor.getFieldCharacteristics(0, 1).type->getName(), "Nullable(DateTime64(6, 'UTC'))");
@@ -291,7 +291,7 @@ TEST(IcebergSchemaProcessor, ManifestHeaderRegisteredFirstIsReplacedByMetadata)
         processor.addIcebergTableSchema(
             from_manifest, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/false),
         DB::Exception);
-    EXPECT_EQ(processor.getClickHouseTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
+    EXPECT_EQ(processor.getDatastoreTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
 }
 
 /// An identical metadata.json copy confirms a schema that came from a manifest and was registered before it; the schema-id then
@@ -311,7 +311,7 @@ TEST(IcebergSchemaProcessor, ManifestHeaderRegisteredFirstIsConfirmedByIdentical
         processor.addIcebergTableSchema(
             degraded, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/false),
         DB::Exception);
-    EXPECT_EQ(processor.getClickHouseTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
+    EXPECT_EQ(processor.getDatastoreTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
 }
 
 /// Two manifest headers that disagree on a schema-id metadata.json has not defined leave no
@@ -334,8 +334,8 @@ TEST(IcebergSchemaProcessor, ConflictingManifestHeadersWithoutMetadataSchemaReje
     {
         EXPECT_EQ(e.code(), DB::ErrorCodes::ICEBERG_SPECIFICATION_VIOLATION);
     }
-    EXPECT_TRUE(processor.hasClickHouseTableSchemaById(0));
-    EXPECT_EQ(processor.getClickHouseTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
+    EXPECT_TRUE(processor.hasDatastoreTableSchemaById(0));
+    EXPECT_EQ(processor.getDatastoreTableSchemaById(0)->front().type->getName(), "Nullable(DateTime64(6, 'UTC'))");
 }
 
 /// Databricks UniForm writes a placeholder schema without fields into manifest headers, under the schema-id of the
@@ -347,12 +347,12 @@ TEST(IcebergSchemaProcessor, EmptyManifestSchemaIsIgnored)
     IcebergSchemaProcessor processor;
     processor.addIcebergTableSchema(
         placeholder, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/false);
-    EXPECT_FALSE(processor.hasClickHouseTableSchemaById(0));
+    EXPECT_FALSE(processor.hasDatastoreTableSchemaById(0));
 
     processor.addIcebergTableSchema(real);
     EXPECT_NO_THROW(processor.addIcebergTableSchema(
         placeholder, IcebergSchemaProcessor::SchemaSource::ManifestFile, /*tolerate_conflicting_manifest_schemas=*/false));
-    EXPECT_EQ(processor.getClickHouseTableSchemaById(0)->front().name, "a");
+    EXPECT_EQ(processor.getDatastoreTableSchemaById(0)->front().name, "a");
 }
 
 /// A renamed field bound to the same schema-id must still be rejected (issue #107316).
@@ -612,7 +612,7 @@ TEST(IcebergSchemaProcessor, ManifestHeaderSchemaSkipsTableRules)
     IcebergSchemaProcessor from_manifest;
     EXPECT_NO_THROW(from_manifest.addIcebergTableSchema(
         parser.parse(json).extract<Poco::JSON::Object::Ptr>(), IcebergSchemaProcessor::SchemaSource::ManifestFile, true));
-    EXPECT_TRUE(from_manifest.hasClickHouseTableSchemaById(0));
+    EXPECT_TRUE(from_manifest.hasDatastoreTableSchemaById(0));
 
     auto metadata = parser
         .parse(R"json({"format-version":2,"schemas":[{"type":"struct","schema-id":0,"identifier-field-ids":[2],"fields":[{"id":1,"name":"ts","required":true,"type":"timestamptz"}]}]})json")
@@ -646,5 +646,5 @@ TEST(IcebergSchemaProcessor, ManifestHeaderSchemaStructuralRulesAreChecked)
         EXPECT_EQ(e.code(), DB::ErrorCodes::ICEBERG_SPECIFICATION_VIOLATION) << e.message();
         EXPECT_NE(e.message().find("has no 'element-id'"), std::string::npos) << e.message();
     }
-    EXPECT_FALSE(from_manifest.hasClickHouseTableSchemaById(1));
+    EXPECT_FALSE(from_manifest.hasDatastoreTableSchemaById(1));
 }

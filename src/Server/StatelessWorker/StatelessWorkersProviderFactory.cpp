@@ -15,7 +15,7 @@ namespace ErrorCodes
 StatelessWorkersProviderFactory::StatelessWorkersProviderFactory()
 {
     registerStaticStatelessWorkersProvider(*this);
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     registerDiscoveryStatelessWorkersProvider(*this);
 #endif
 }

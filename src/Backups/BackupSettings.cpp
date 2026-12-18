@@ -22,7 +22,7 @@ namespace ErrorCodes
     extern const int WRONG_BACKUP_SETTINGS;
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #define LIST_OF_CLOUD_BACKUP_SETTINGS(M) \
     M(UInt64, resumable_backup_batch_size) \
     M(UInt64, resumable_backup_batch_size_bytes)
@@ -144,7 +144,7 @@ BackupSettings BackupSettings::fromBackupQuery(const ASTBackupQuery & query)
     if (query.cluster_host_ids)
         res.cluster_host_ids = Util::clusterHostIDsFromAST(*query.cluster_host_ids);
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     if (res.resumable_backup_batch_size == 0)
         throw Exception(ErrorCodes::WRONG_BACKUP_SETTINGS, "Setting `resumable_backup_batch_size` must be greater than 0");
     if (res.resumable_backup_batch_size_bytes == 0)

@@ -2736,7 +2736,7 @@ void ServerSettings::checkUnknownSettings(const Poco::Util::AbstractConfiguratio
 
         /// Startup
         "startup_scripts",
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         "predefined_system_tables",
 #endif
         "fail_points_active",

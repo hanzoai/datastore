@@ -75,7 +75,7 @@ namespace
         return result;
     }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The recorded endpoint of a snapshot's source disk as a service URL: scheme, host, port and path, without
     /// query parameters and trailing slashes. A source disk that authenticates with a SAS records it in the
     /// query, and one configured with a connection string records the connection string itself; the snapshot
@@ -122,7 +122,7 @@ namespace
 #endif
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 AzureBlobStorage::ConnectionParams makeSnapshotSourceConnectionParams(
     const AzureBlobStorage::ConnectionParams & backup_connection_params, const String & endpoint, const String & blob_namespace)
 {

@@ -1451,7 +1451,7 @@ void AwsAuthSTSAssumeRoleCredentialsProvider::Reload()
 /// Actionable tail of the "server-managed credentials refused" messages. In ClickHouse Cloud the
 /// setting is fixed by a profile constraint and cannot be enabled per query, so the Cloud build points
 /// to the supported access method (an IAM role) instead of naming a setting the user cannot change.
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #define S3_SERVER_CREDENTIALS_HINT \
     "Grant access through an IAM role passed as extra_credentials(role_arn = '...'), or provide explicit " \
     "credentials (use NOSIGN for public buckets). See " \

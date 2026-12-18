@@ -6,7 +6,7 @@
 #include <utility>
 #include <Interpreters/MergeTreeTransaction.h>
 #include <Interpreters/MergeTreeTransaction/VersionMetadata.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Interpreters/MergeTreeTransaction/VersionMetadataOnKeeper.h>
 #endif
 #include <Interpreters/TransactionManager.h>
@@ -14,7 +14,7 @@
 #include <Storages/MergeTree/IMergeTreeDataPart.h>
 #include <Storages/MergeTree/MergeTreeData.h>
 #include <Storages/MergeTree/retryTransientStoreError.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Storages/StorageSharedMergeTree.h>
 #endif
 #include <Common/Exception.h>
@@ -318,7 +318,7 @@ void MergeTreeTransaction::removeOldPart(
         /// Stamp `removal_tid` under the freshly acquired lock so a peer that reclaimed the lock cannot overwrite our stamp.
         part_to_remove->version->setAndStoreRemovalTID(tid, acquired);
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         /// Mark the fresh lock committed in the commit Multi so the removal is recorded on the lock
         /// and no peer can take it over.
         if (auto * vm = dynamic_cast<VersionMetadataOnKeeper *>(part_to_remove->version.get()))
@@ -403,7 +403,7 @@ std::vector<MergeTreeTransaction::AffectedSMTTable> MergeTreeTransaction::getAff
 {
     std::lock_guard lock{mutex};
     std::vector<AffectedSMTTable> result;
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Only `SharedMergeTree` (cloud-only) is stamped; public builds leave this empty.
     /// Replicas of one table share a `cross_replica_id`, so collapse them into one row:
     /// the fan-out is per table and `processCSNLogs` rejects the same id twice.
@@ -535,7 +535,7 @@ void MergeTreeTransaction::afterCommit(CSN assigned_csn) noexcept
     for (const auto & storage_and_mutation : committed_mutations)
         storage_and_mutation.first->setMutationCSN(storage_and_mutation.second, assigned_csn);
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     StorageSharedMergeTree::bumpVirtualPartsForStorages(
         affected_storages,
         "MergeTreeTransaction::afterCommit::bumpVirtualParts",
@@ -761,7 +761,7 @@ MergeTreeTransaction::RollbackResult MergeTreeTransaction::rollback() noexcept
     {
         try
         {
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             /// SMT-only: these locks live on `VersionMetadataOnKeeper`,
             /// which is not built into public ClickHouse.
             if (auto * vm = dynamic_cast<VersionMetadataOnKeeper *>(locked.part->version.get()))
@@ -789,7 +789,7 @@ MergeTreeTransaction::RollbackResult MergeTreeTransaction::rollback() noexcept
         return csn == Tx::RolledBackCSN;
     }());
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     std::unordered_set<StoragePtr> rollback_storages;
     {
         std::lock_guard lock{mutex};

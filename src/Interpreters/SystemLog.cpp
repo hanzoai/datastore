@@ -487,7 +487,7 @@ SystemLogs::SystemLogs(ContextPtr global_context, const Poco::Util::AbstractConf
     registerSystemTableDocumentationSource(#member, SYSTEM_LOG_DOCUMENTATION_SOURCE, descr); \
 
     LIST_OF_ALL_SYSTEM_LOGS(REGISTER_DOCUMENTATION_SOURCE)
-    #if CLICKHOUSE_CLOUD
+    #if DATASTORE_CLOUD
         LIST_OF_CLOUD_SYSTEM_LOGS(REGISTER_DOCUMENTATION_SOURCE)
     #endif
 #undef REGISTER_DOCUMENTATION_SOURCE
@@ -713,7 +713,7 @@ void SystemLogs::flushImpl(const std::vector<std::pair<String, String>> & names,
                 add_log_name(getLowerCaseAndRemoveUnderscores("system."#member), nullptr);
 
         LIST_OF_ALL_SYSTEM_LOGS(GET_MAP_VALUES)
-        #if CLICKHOUSE_CLOUD
+        #if DATASTORE_CLOUD
             LIST_OF_CLOUD_SYSTEM_LOGS(GET_MAP_VALUES)
         #endif
         #undef GET_MAP_VALUES

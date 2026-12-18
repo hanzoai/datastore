@@ -7,7 +7,7 @@
 #include <Common/Exception.h>
 #include <Storages/ObjectStorage/DataLakes/Iceberg/Constant.h>
 #include <Storages/ObjectStorage/DataLakes/Iceberg/SnapshotSummary.h>
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
 #include <Storages/ObjectStorage/DataLakes/Iceberg/Compaction.h>
 #endif
 
@@ -503,7 +503,7 @@ TEST(IcebergSnapshotSummary, AppendPreservesInheritedEqualityDeletes)
     EXPECT_EQ(append.getTotals().records, 55);
 }
 
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
 TEST(IcebergCompactionOverwriteClassification, PositionDeleteOnlyPredicate)
 {
     /// Compaction may skip an `overwrite` snapshot only when it adds position delete files and nothing

@@ -167,7 +167,7 @@ TEST(GlueSchemaColumns, CurrentSchemaSelection)
     auto v1_no_id_schema = GlueCatalog::getCurrentSchema(v1_no_id_metadata);
     DB::Iceberg::IcebergSchemaProcessor processor(/*allow_geo_parser=*/false);
     processor.addIcebergTableSchema(v1_no_id_schema);
-    auto v1_no_id_columns = processor.getClickHouseTableSchemaById(3);
+    auto v1_no_id_columns = processor.getDatastoreTableSchemaById(3);
     ASSERT_EQ(v1_no_id_columns->size(), 1u);
     EXPECT_EQ(v1_no_id_columns->front().name, "x");
     EXPECT_EQ(v1_no_id_columns->front().type->getName(), "Nullable(Int64)");

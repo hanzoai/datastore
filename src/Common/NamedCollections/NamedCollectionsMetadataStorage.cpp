@@ -92,7 +92,7 @@ public:
 
     [[nodiscard]] virtual bool isEncrypted() const { return false; }
 
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
     [[nodiscard]] virtual std::optional<NamedCollectionsEncryptionKeyInfo> getEncryptionKeyInfo() const { return {}; }
 #endif
 
@@ -453,7 +453,7 @@ public:
 
     [[nodiscard]] bool isEncrypted() const override { return true; }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     [[nodiscard]] std::optional<NamedCollectionsEncryptionKeyInfo> getEncryptionKeyInfo() const override
     {
         loadIfNeeded();
@@ -761,7 +761,7 @@ bool NamedCollectionsMetadataStorage::isEncrypted() const
     return storage->isEncrypted();
 }
 
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
 std::optional<NamedCollectionsEncryptionKeyInfo> NamedCollectionsMetadataStorage::getEncryptionKeyInfo() const
 {
     return storage->getEncryptionKeyInfo();

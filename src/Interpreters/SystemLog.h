@@ -1727,7 +1727,7 @@ private:
     void flushImpl(const std::vector<std::pair<String, String>>  & names, bool should_prepare_tables_anyway, bool ignore_errors);
 };
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 struct CloudLogDescriptor;
 #endif
 
@@ -1739,7 +1739,7 @@ struct SystemLogSettings
     UInt64 flush_overcommit_wait_time_microseconds = 0;
     bool symbolize_traces = false;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Default keys of the `SharedMergeTree` table of the log pipeline, overridable per log in the config.
     String pipeline_default_partition_by;
     String pipeline_default_order_by;
@@ -1796,7 +1796,7 @@ public:
 
     ISystemLogFlushPolicy & getFlushPolicy() { return *flush_policy; }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Describes the log to the SharedMergeTree log pipeline.
     [[nodiscard]] CloudLogDescriptor makePipelineDescriptor() const;
 #endif
@@ -1845,7 +1845,7 @@ private:
     /// the log on every flush. Reset on rotation of the log table.
     bool union_table_broken = false;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     String pipeline_default_partition_by;
     String pipeline_default_order_by;
     /// Rate limits the recreation of the queue and the view of this log when they went missing.

@@ -26,7 +26,7 @@
 #include <algorithm>
 
 #include "config.h"
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Interpreters/SharedSystemDatabase.h>
 #endif
 
@@ -131,7 +131,7 @@ createStorageObjectStorage(const StorageFactory::Arguments & args, StorageObject
     /// `{_partition_id}` tables as wildcard (see `initPartitionStrategy`).
     configuration->is_create_query = args.mode == LoadingStrictnessLevel::CREATE;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The tables of the system log pipeline must never abort the startup when server-managed credentials are
     /// restricted. The catalog builds the current ones with the server credentials.
     if (SharedSystemDatabase::isPipelineTable(args.table_id))

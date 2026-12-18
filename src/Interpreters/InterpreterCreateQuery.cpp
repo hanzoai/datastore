@@ -3980,7 +3980,7 @@ bool InterpreterCreateQuery::shouldPopulateMaterializedViewAtomically(const ASTC
         return false;
     }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// In a Shared database the view is committed to the catalog only after the population, so no replica can
     /// subscribe to it in time and the local cut cannot deliver rows exactly once.
     if (SharedDatabaseCatalog::isInitialQuery(getContext()))

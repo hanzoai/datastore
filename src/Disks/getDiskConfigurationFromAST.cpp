@@ -359,7 +359,7 @@ Poco::AutoPtr<Poco::XML::Document> getDiskConfigurationFromASTImpl(
                 "`access_key_id`/`secret_access_key` pair, `no_sign_request`, or `use_environment_credentials = 0` "
                 "(or, for `http_client = gcp_oauth`, a complete explicit Google ADC triple or `google_service_account_key`), with literal values "
                 "and no `include`. It may not fall back to the server's own credentials."
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
                 " Enable the setting `s3_allow_server_credentials_in_user_queries` to allow it."
 #endif
                 );
@@ -542,7 +542,7 @@ void validateResolvedS3DiskCredentials(
             "`use_environment_credentials = 0`; or, for `http_client = gcp_oauth`, a complete explicit Google ADC "
             "triple or `google_service_account_key`). It may not take the S3 type or credentials from the included configuration, which could "
             "resolve the server's own credentials."
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
             " Enable `s3_allow_server_credentials_in_user_queries` to allow it."
 #endif
             );

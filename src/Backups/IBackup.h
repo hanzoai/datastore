@@ -113,8 +113,8 @@ public:
     /// This function does the same as `read(file_name)->getSize()` but faster.
     virtual UInt64 getFileSize(const String & file_name) const = 0;
 
-#if CLICKHOUSE_CLOUD
-    /// Methods guarded by CLICKHOUSE_CLOUD are deliberately not pure: they do not exist in the public
+#if DATASTORE_CLOUD
+    /// Methods guarded by DATASTORE_CLOUD are deliberately not pure: they do not exist in the public
     /// build, so a subclass written there cannot know it must override them.
 
     /// Returns the disk name where the object is stored, e.g., in a lightweight snapshot.
@@ -153,7 +153,7 @@ public:
     virtual std::unique_ptr<ReadBufferFromFileBase> readFile(const String & file_name) const = 0;
     virtual std::unique_ptr<ReadBufferFromFileBase> readFile(const String & file_name, const SizeAndChecksum & size_and_checksum) const = 0;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Reads a file directly from remote storage using its object key.
     /// Used for lightweight snapshot backups.
     /// object_key is the remote storage path (e.g., S3 key) where the file is located.

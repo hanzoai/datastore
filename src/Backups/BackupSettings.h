@@ -148,7 +148,7 @@ struct BackupSettings
     /// the collections for an initiator too old to take it (see `backupNamedCollections`).
     std::optional<bool> backup_named_collections;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Maximum number of logical backup files processed between Keeper checkpoints. Each checkpoint is a
     /// barrier: the writer pool drains and waits for the slowest file of the batch before the batch is
     /// recorded, so a small value costs parallelism, not just Keeper round-trips. Backups of tens of

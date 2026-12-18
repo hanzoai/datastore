@@ -307,7 +307,7 @@ Pipe makePartPipe(
     /// apply patch parts and on-the-fly mutations
     auto alter_conversions = mutations_snapshot
         ? MergeTreeData::getAlterConversionsForPart(part, mutations_snapshot, context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             , context->getAccess()->getEnabledMaskingPolicies()
 #endif
             )

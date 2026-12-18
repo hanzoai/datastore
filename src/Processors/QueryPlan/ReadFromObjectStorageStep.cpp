@@ -494,7 +494,7 @@ std::shared_ptr<ObjectStorageTopKQueryConditionCacheKey> ReadFromObjectStorageSt
     /// set of files that differs from run to run, and makes its own threshold from them.
     if (storage_id.uuid == UUIDHelpers::Nil || distributed_processing)
         return {};
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     if (distributed_read_bucket_count)
         return {};
 #endif
@@ -748,7 +748,7 @@ bool ReadFromObjectStorageStep::canUseLazyMaterialization() const
     if (!configuration->dataFilesAreImmutable() && !isReadPinnedToListedGeneration())
         return false;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The transformed plan is not serializable.
     if (distributed_read_bucket_count)
         return false;

@@ -1108,7 +1108,7 @@ struct BackupsWorker::RestoreStarter
         if (is_internal_restore && !query_context->isDDLOrOnClusterInternal())
             throw Exception(ErrorCodes::ACCESS_DENIED, "Setting 'internal' cannot be set explicitly");
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         /// Internal like the setting above. `doRestore` computes it for every non-internal restore,
         /// but a privilege decision should be refused here rather than left to that overwrite.
         if (restore_settings.allow_local_dictionary_source && !query_context->isDDLOrOnClusterInternal())
@@ -1306,7 +1306,7 @@ void BackupsWorker::doRestore(
 {
     bool is_internal_restore = restore_settings.internal;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The only place the restoring user is known: on each host the restore runs in a context with
     /// no user. The verdict is taken here and travels with the query, and a user-supplied value
     /// never reaches this point.

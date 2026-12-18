@@ -22,7 +22,7 @@
 #include <IO/WriteHelpers.h>
 #include <Interpreters/StorageID.h>
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Interpreters/SharedDatabaseCatalog.h>
 #endif
 

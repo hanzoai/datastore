@@ -173,7 +173,7 @@ void MongoDBConfiguration::checkServerCredentialsForTable(const ContextPtr & con
         return;
 
     throwIfServerCredentials(*uri,
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         ""
 #else
         ", or enable the setting `s3_allow_server_credentials_in_user_queries`"

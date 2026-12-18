@@ -1180,7 +1180,7 @@ AccessToken BigLakeCatalog::retrieveGoogleCloudAccessToken() const
             "BigLake catalog access from user queries is not allowed to mint a token from the server's GCP "
             "metadata service. Provide google_service_account_key or an explicit Google ADC triple "
             "(google_adc_client_id, google_adc_client_secret, google_adc_refresh_token)"
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             ".");
 #else
             ", or enable the setting `s3_allow_server_credentials_in_user_queries`.");

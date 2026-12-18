@@ -46,7 +46,7 @@ public:
 
     String getName() const override { return engine_name; }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     ObjectStoragePtr getObjectStorage() const { return object_storage; }
     StorageObjectStorageConfigurationPtr getObjectStorageConfiguration() const { return configuration; }
 #endif

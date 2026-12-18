@@ -32,7 +32,7 @@
 #include <Common/isLocalAddress.h>
 #include <Common/logger_useful.h>
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Interpreters/SharedDatabaseCatalog.h>
 #endif
 
@@ -917,7 +917,7 @@ bool isSecondaryDDLReplay(const ContextPtr & context)
     const auto txn = context->getZooKeeperMetadataTransaction();
     if (txn && !txn->isInitialQuery())
         return true;
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     return context->getClientInfo().is_shared_catalog_internal && !SharedDatabaseCatalog::isInitialQuery(context);
 #else
     return false;

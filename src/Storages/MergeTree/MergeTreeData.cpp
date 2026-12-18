@@ -6424,7 +6424,7 @@ void MergeTreeData::checkAlterEligibility(const AlterCommands & commands, Contex
         bool is_initial_alter = true;
         if (auto txn = local_context->getZooKeeperMetadataTransaction())
             is_initial_alter = txn->isInitialQuery();
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         if (local_context->getClientInfo().is_shared_catalog_internal && !SharedDatabaseCatalog::isInitialQuery(local_context))
             is_initial_alter = false;
 #endif
@@ -7529,7 +7529,7 @@ void MergeTreeData::checkAlterEligibility(const AlterCommands & commands, Contex
         for (const auto & part : parts)
         {
             auto alter_conversions = getAlterConversionsForPart(part, mutations_snapshot, local_context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                 , nullptr
 #endif
                 );
@@ -15085,7 +15085,7 @@ AlterConversionsPtr MergeTreeData::getAlterConversionsForPart(
     return std::make_shared<AlterConversions>(commands, patches_for_reader, query_context);
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 MutationCommands MergeTreeData::getMaskingPolicyCommands(const StorageID & storage_id, const EnabledMaskingPoliciesPtr & enabled_masking_policies)
 {
     MutationCommands commands;

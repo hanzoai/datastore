@@ -1859,7 +1859,7 @@ static std::optional<size_t> estimateReadBytes(
         /// skips them for the same reason.
         if (resolve_renames && !data_part.isProjectionPart())
             alter_conversions = MergeTreeData::getAlterConversionsForPart(part.data_part, mutations_snapshot, context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                 , context->getAccess()->getEnabledMaskingPolicies()
 #endif
             );
@@ -5458,7 +5458,7 @@ static bool isFilledFromDefaultInSomePart(
         /// A projection part carries a fake data version, which makes every mutation look pending.
         if (has_metadata_mutations && !data_part.isProjectionPart())
             alter_conversions = MergeTreeData::getAlterConversionsForPart(part.data_part, mutations_snapshot, context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                 , context->getAccess()->getEnabledMaskingPolicies()
 #endif
             );
@@ -5516,7 +5516,7 @@ bool ReadFromMergeTree::recomputesColumnsNonDeterministically() const
             continue;
 
         const auto alter_conversions = MergeTreeData::getAlterConversionsForPart(part.data_part, mutations_snapshot, context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             , context->getAccess()->getEnabledMaskingPolicies()
 #endif
         );

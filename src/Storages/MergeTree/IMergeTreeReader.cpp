@@ -8,7 +8,7 @@
 #include <Storages/MergeTree/MergeTreeReadTask.h>
 #include <Storages/MergeTree/MergeTreeVirtualColumns.h>
 #include <Storages/MergeTree/LoadedMergeTreeDataPartInfoForReader.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Storages/MergeTree/BorrowedMergeTreeDataPartInfoForReader.h>
 #endif
 #include <DataTypes/DataTypeFactory.h>
@@ -215,7 +215,7 @@ void IMergeTreeReader::fillVirtualColumns(Columns & columns, size_t rows) const
 
     const auto * loaded_part_info = typeid_cast<const LoadedMergeTreeDataPartInfoForReader *>(data_part_info_for_read.get());
     bool is_borrowed = false;
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     is_borrowed = typeid_cast<const BorrowedMergeTreeDataPartInfoForReader *>(data_part_info_for_read.get()) != nullptr;
 #endif
     if (!loaded_part_info && !is_borrowed)

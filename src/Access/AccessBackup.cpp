@@ -446,7 +446,7 @@ AccessRights AccessRestorerFromBackup::getRequiredAccess() const
                 break;
             }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             case MaskingPolicy::TYPE:
             {
                 /// `CREATE MASKING POLICY` is a GLOBAL-scope privilege, so the element carries no database or

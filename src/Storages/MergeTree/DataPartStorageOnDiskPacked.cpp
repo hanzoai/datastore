@@ -646,7 +646,7 @@ void DataPartStorageOnDiskPacked::setTemporaryDataForTransaction(const Temporary
     setTemporaryDataToWriter();
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 TransactionCommitOutcomeVariant DataPartStorageOnDiskPacked::tryCommitTransaction(const TransactionCommitOptionsVariant & options)
 {
     if (!transaction || (!writer && !is_precommitted))
@@ -1287,7 +1287,7 @@ MutableDataPartStoragePtr DataPartStorageOnDiskPacked::freezeRemote(
     return dest_storage;
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 void DataPartStorageOnDiskPacked::serializeAuxiliaryInfo(WriteBuffer & out) const
 {
     if (!reader)

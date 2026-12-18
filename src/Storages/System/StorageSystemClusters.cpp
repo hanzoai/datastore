@@ -294,7 +294,7 @@ void StorageSystemClusters::fillData(MutableColumns & res_columns, ContextPtr co
             has_replicas_info ? replicas_info[next_replicas_info++] : no_replicas_info);
     }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     if (SharedDatabaseCatalog::initialized())
     {
         const auto cluster_name = SharedDatabaseCatalog::instance().getClusterName();

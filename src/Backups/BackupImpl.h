@@ -20,7 +20,7 @@ class IBackupWriter;
 class SeekableReadBuffer;
 class IArchiveReader;
 class IArchiveWriter;
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
 class BackupEncryptionSidecar;
 #endif
 
@@ -30,12 +30,12 @@ class BackupEncryptionSidecar;
 /// whether the base backup should be used for each entry.
 class BackupImpl : public IBackup
 {
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Reopens a destination this backup already owns, which needs the writer, the lock file and the
     /// helpers below that claim and release it.
     friend class BackupResumer;
 #endif
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
     /// Owns `encryption_config.json` in the destination, which needs the writer, the reader and the
     /// archive name.
     friend class BackupEncryptionSidecar;
@@ -103,7 +103,7 @@ public:
     size_t copyFileToDisk(const String & file_name, DiskPtr destination_disk, const String & destination_path, WriteMode write_mode, bool sync) const override;
     size_t copyFileToDisk(const SizeAndChecksum & size_and_checksum, DiskPtr destination_disk, const String & destination_path, WriteMode write_mode, bool sync) const override;
     void writeFile(const BackupFileInfo & info, BackupEntryPtr entry) override;
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
     /// See `getBackupEncryptionKeyInfos`, which is how the rest of the code reaches it.
     BackupEncryptionSidecar & getEncryptionSidecar() const { return *encryption_sidecar; }
 #endif
@@ -123,7 +123,7 @@ private:
 
     /// Writes the file ".backup" containing backup's metadata.
     void writeBackupMetadata() TSA_REQUIRES(mutex);
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// Reached only while continuing an interrupted backup, whose manifest is already published.
     void recalculateMetadataCounters() TSA_REQUIRES(mutex);
 #endif
@@ -213,7 +213,7 @@ private:
     std::shared_ptr<IArchiveReader> archive_reader;
     std::shared_ptr<IArchiveWriter> archive_writer;
     String lock_file_name;
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
     /// `encryption_config.json` next to the backup, if this one holds files of KMS-encrypted disks.
     /// It keeps the keys and its own size, which the sizes reported here include.
     std::unique_ptr<BackupEncryptionSidecar> encryption_sidecar;

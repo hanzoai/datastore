@@ -34,7 +34,7 @@
 #include <Interpreters/ExpressionAnalyzer.h>
 #include <Interpreters/ExpressionActions.h>
 #include <Interpreters/InterpreterSelectQuery.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Access/ContextAccess.h>
 #include <Access/EnabledMaskingPolicies.h>
 #endif
@@ -1251,7 +1251,7 @@ static bool partHasStaleTopKIndex(
     /// hasAlterMutations or hasPatchParts set, so without this gate it would skip the canUseIndex check
     /// and let top-k rank/prune by the unmasked minmax. Include enabled masking policies for this part's
     /// table in the gate so such parts reach the overlap check.
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     const auto enabled_masking_policies = context->getAccess()->getEnabledMaskingPolicies();
     const auto & storage_id = part->storage.getStorageID();
     const bool has_masking_policies = enabled_masking_policies
@@ -1269,7 +1269,7 @@ static bool partHasStaleTopKIndex(
             || has_masking_policies))
     {
         auto alter_conversions = MergeTreeData::getAlterConversionsForPart(part, mutations_snapshot, context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                     , enabled_masking_policies
 #endif
                 );

@@ -92,7 +92,7 @@ public:
 
     void setTemporaryDataForTransaction(const TemporaryDataOnDiskScopePtr & tmp_data, size_t max_bytes_in_memory) override;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     TransactionCommitOutcomeVariant tryCommitTransaction(const TransactionCommitOptionsVariant & options) override;
 #endif
 
@@ -115,7 +115,7 @@ public:
         std::function<void(const DiskPtr &)> save_metadata_callback,
         const ClonePartParams & params) const override;
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     void serializeAuxiliaryInfo(WriteBuffer &) const override;
     void deserializeAuxiliaryInfo(ReadBuffer &) override;
 #endif

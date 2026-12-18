@@ -247,7 +247,7 @@ static std::vector<std::pair<size_t, std::string>> getOrCreateCustomDisk(
             throw Exception(
                 ErrorCodes::ACCESS_DENIED,
                 "A dynamic disk created from user SQL may not wrap the disk `{}`, which uses the server's own credentials."
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
                 " Enable the setting `s3_allow_server_credentials_in_user_queries` to allow it."
 #endif
                 , wrapped->first);
@@ -284,7 +284,7 @@ static std::vector<std::pair<size_t, std::string>> getOrCreateCustomDisk(
         throw Exception(
             ErrorCodes::ACCESS_DENIED,
             "The disk `{}` uses the server's own credentials, which a dynamic disk created from user SQL may not use."
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
             " Enable the setting `s3_allow_server_credentials_in_user_queries` to allow it."
 #endif
             , disk_name);
@@ -558,7 +558,7 @@ void DiskFromAST::ensureDiskIsAllowed(const DiskPtr & disk, ContextPtr context, 
         throw Exception(
             ErrorCodes::ACCESS_DENIED,
             "The disk `{}` uses the server's own credentials, which may not be used from user SQL."
-#if !CLICKHOUSE_CLOUD
+#if !DATASTORE_CLOUD
             " Enable the setting `s3_allow_server_credentials_in_user_queries` to allow it."
 #endif
             , disk->getName());

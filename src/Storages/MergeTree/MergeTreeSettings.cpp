@@ -28,7 +28,7 @@
 #include <Interpreters/DatabaseCatalog.h>
 
 #include "config.h"
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Interpreters/SharedSystemDatabase.h>
 #endif
 
@@ -3460,7 +3460,7 @@ SettingsChanges MergeTreeSettings::changesFrom(const MergeTreeSettings & base) c
 
 bool MergeTreeSettings::isSystemDatabaseForDisks(const String & database_name)
 {
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The tables of the former local `system` database keep its exemption.
     if (SharedSystemDatabase::isLocalDatabase(database_name))
         return true;

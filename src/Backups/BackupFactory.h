@@ -9,7 +9,7 @@
 #include <Access/Common/AccessType.h>
 #include <Backups/BackupDataFileNameGeneratorType.h>
 #include <Backups/BackupInfo.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Backups/BackupResumeParams.h>
 #endif
 #include <Backups/IBackup.h>
@@ -63,7 +63,7 @@ public:
         bool for_file_lookups_only = false;
         ReadSettings read_settings;
         WriteSettings write_settings;
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
         /// Set only when this attempt continues an interrupted one; see `BackupResumer`.
         std::optional<BackupResumeParams> resume;
 #endif

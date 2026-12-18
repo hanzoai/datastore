@@ -437,7 +437,7 @@ NamedCollectionFactory::MetadataStorageProperties NamedCollectionFactory::getMet
     return properties;
 }
 
-#if CLICKHOUSE_CLOUD && USE_SSL
+#if DATASTORE_CLOUD && USE_SSL
 NamedCollectionsEncryptionKeyInfo NamedCollectionFactory::getEncryptionKeyInfo()
 {
     std::lock_guard lock(mutex);

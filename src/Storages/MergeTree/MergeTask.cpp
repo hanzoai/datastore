@@ -752,7 +752,7 @@ bool MergeTask::ExecuteAndFinalizeHorizontalPart::prepare() const
     for (const auto & part : global_ctx->future_part->parts)
     {
         auto conversions = MergeTreeData::getAlterConversionsForPart(part, mutations_snapshot, global_ctx->context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             , nullptr
 #endif
             );
@@ -847,7 +847,7 @@ bool MergeTask::ExecuteAndFinalizeHorizontalPart::prepare() const
         for (const auto & part : global_ctx->future_part->parts)
         {
             auto conversions = MergeTreeData::getAlterConversionsForPart(part, mutations_snapshot, global_ctx->context
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
                 , nullptr
 #endif
                 );

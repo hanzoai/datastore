@@ -37,7 +37,7 @@
 #include <Core/Settings.h>
 #include <fmt/ranges.h>
 #include "config.h"
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Access/AccessControl.h>
 #include <Interpreters/SharedSystemDatabase.h>
 #endif
@@ -450,7 +450,7 @@ void IdentifierResolver::checkAccessToTableMetadata(
     /// The names the rights are checked against.
     String access_database = storage_id.database_name;
     String access_table_name = storage_id.table_name;
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// With the log pipeline the tables backing a system log are visible as the log table itself.
     if (context->getAccessControl().isSystemLogPipelineEnabled())
     {

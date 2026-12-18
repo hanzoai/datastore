@@ -16,7 +16,7 @@
 #include <Processors/QueryPlan/RuntimeFilterGeometry.h>
 #include <Processors/QueryPlan/RuntimeFilterLookup.h>
 #include <Processors/QueryPlan/SourceStepWithFilter.h>
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #include <Processors/QueryPlan/ReadFromMergeTreeAtWorker.h>
 #endif
 #include <Common/logger_useful.h>
@@ -119,7 +119,7 @@ void collectStepApplications(const IQueryPlanStep & step, VectorWithMemoryTracki
         if (const auto & prewhere_info = source->getPrewhereInfo(); prewhere_info)
             collectRuntimeFilterApplications(prewhere_info->prewhere_actions, out);
     }
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
     /// The worker scan is not a `SourceStepWithFilter` but carries the pushed-down PREWHERE.
     /// Without this branch its apply sites are not found and the filter is not transported.
     else if (const auto * worker_scan = typeid_cast<const ReadFromMergeTreeAtWorker *>(&step))

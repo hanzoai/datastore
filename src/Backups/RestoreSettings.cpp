@@ -182,7 +182,7 @@ namespace
     using SettingFieldRestoreWorkloadsAndResourcesCreationMode = SettingFieldRestoreAccessCreationMode;
 }
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 #define LIST_OF_CLOUD_RESTORE_SETTINGS(M) \
     M(Bool, allow_local_dictionary_source)
 #else

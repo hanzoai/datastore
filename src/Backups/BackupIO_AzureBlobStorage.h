@@ -11,7 +11,7 @@
 namespace DB
 {
 
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
 /// Connection params for reading the objects a lightweight snapshot references, built from the endpoint
 /// and object namespace its manifest records for the source disk. For Azure that namespace is `<container>`
 /// or `<container>/<prefix>` when the disk endpoint has a path below the container

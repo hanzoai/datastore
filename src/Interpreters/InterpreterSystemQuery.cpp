@@ -3186,7 +3186,7 @@ AccessRightsElements InterpreterSystemQuery::getRequiredAccessForDDLOnCluster() 
             break;
         }
         case Type::CLEAR_DISK_METADATA_CACHE:
-#if CLICKHOUSE_CLOUD
+#if DATASTORE_CLOUD
             required_access.emplace_back(AccessType::SYSTEM_DROP_FILESYSTEM_CACHE);
             break;
 #else
