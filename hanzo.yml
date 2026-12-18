@@ -24,7 +24,7 @@ images:
   - name: datastore
     context: .
     dockerfile: Dockerfile
-    repo: ghcr.io/hanzoai/datastore
+    repo: oci.hanzo.ai/hanzoai/datastore
     # Native multi-arch build via Hanzo Factory (`mode: delegate` in hanzoai/ci@v2):
     # launches one BuildKit job per native architecture (amd64 + arm64) and joins
     # them into a single OCI image index so arm64 nodes align with amd64 nodes.

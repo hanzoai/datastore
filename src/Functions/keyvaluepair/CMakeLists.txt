@@ -1,7 +1,0 @@
-include("${Datastore_SOURCE_DIR}/cmake/dbms_glob_sources.cmake")
-add_headers_and_sources(datastore_functions_extractkeyvaluepairs .)
-add_headers_and_sources(datastore_functions_extractkeyvaluepairs impl)
-
-# Used in VirtualColumnsUtils (makeExtractor)
-extract_into_parent_list(datastore_functions_extractkeyvaluepairs_sources dbms_sources ${datastore_functions_extractkeyvaluepairs_sources})
-extract_into_parent_list(datastore_functions_extractkeyvaluepairs_headers dbms_headers ${datastore_functions_extractkeyvaluepairs_headers})
