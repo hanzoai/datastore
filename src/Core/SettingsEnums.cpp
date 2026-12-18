@@ -226,7 +226,7 @@ IMPLEMENT_SETTING_ENUM(Dialect, ErrorCodes::BAD_ARGUMENTS,
      {"prql", Dialect::prql},
      {"promql", Dialect::promql},
      {"polyglot", Dialect::polyglot},
-     {"clickhouse_json", Dialect::datastore_json},
+     {"clickhouse_json", Dialect::clickhouse_json},
      {"logsql", Dialect::logsql},
      {"trino", Dialect::trino}})
 

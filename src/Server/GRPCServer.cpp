@@ -2,6 +2,9 @@
 #include <limits>
 #include <memory>
 #include <Poco/Net/SocketAddress.h>
+#ifndef USE_GRPC
+#define USE_GRPC 0
+#endif
 #if USE_GRPC
 
 #include <Columns/ColumnString.h>

@@ -2656,8 +2656,8 @@ static ColumnWithTypeAndName readColumnFromArrowColumn(
             /*geo_metadata*/ std::nullopt,
             settings,
             arrow_field,
-            parquet_columns_to_clickhouse,
-            clickhouse_columns_to_parquet);
+            parquet_columns_to_datastore,
+            datastore_columns_to_parquet);
         if (!column.column)
             return {};
         column.column = castColumn(column, geo_type);

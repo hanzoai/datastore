@@ -114,11 +114,11 @@ private:
         }
         catch (const Exception & e)
         {
-            KJ_FAIL_REQUIRE(std::string(e.displayText()));
+            KJ_FAIL_REQUIRE(e.displayText().c_str());
         }
         catch (const std::exception & e)
         {
-            KJ_FAIL_REQUIRE(std::string(e.what()));
+            KJ_FAIL_REQUIRE(e.what());
         }
         return ostr.str();
     }

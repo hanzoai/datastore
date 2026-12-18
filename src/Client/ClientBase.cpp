@@ -601,7 +601,7 @@ ASTPtr ClientBase::parseQuery(const char *& pos, const char * end, const Setting
 
     /// A plain `SET` query is an escape hatch from every non-ClickHouse dialect. Parse it
     /// with `ParserQuery` so users can switch back to another dialect.
-    if (dialect == Dialect::datastore_json && !is_set_escape)
+    if (dialect == Dialect::clickhouse_json && !is_set_escape)
     {
         if (!settings[Setting::enable_json_ast_dialect])
             throw Exception(ErrorCodes::SUPPORT_IS_DISABLED,
@@ -3202,7 +3202,7 @@ void ClientBase::processParsedSingleQuery(
         /// Capture whether this query was parsed via the `clickhouse_json` dialect or a SQL `SET` escape *before* applying any
         /// in-query `SET` (which may change `dialect`/`enable_json_ast_dialect`). The outbound
         /// transport dialect is pinned to match the outbound text in `pinOutboundDialect`.
-        current_query_parsed_as_json_dialect = client_context->getSettingsRef()[Setting::dialect] == Dialect::datastore_json;
+        current_query_parsed_as_json_dialect = client_context->getSettingsRef()[Setting::dialect] == Dialect::clickhouse_json;
         current_query_is_set_escape = !current_query_parsed_as_json_dialect
             && client_context->getSettingsRef()[Setting::dialect] != Dialect::datastore
             && client_context->getSettingsRef()[Setting::dialect] != Dialect::trino

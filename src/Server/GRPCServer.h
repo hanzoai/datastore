@@ -2,6 +2,9 @@
 
 #include "config.h"
 
+#ifndef USE_GRPC
+#define USE_GRPC 0
+#endif
 #if USE_GRPC
 
 #include "clickhouse_grpc.grpc.pb.h"
