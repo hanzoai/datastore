@@ -1,4 +1,5 @@
 #include <Common/ZooKeeper/ZooKeeperArgs.h>
+#include <Common/ZooKeeper/QuasarWire.h>
 
 #include <string_view>
 
@@ -54,16 +55,20 @@ ZooKeeperArgs::ZooKeeperArgs(const Poco::Util::AbstractConfiguration & config, c
     get_priority_load_balancing.hostname_longest_common_suffix.resize(hosts.size());
     const String & local_hostname = getFQDNOrHostName();
     constexpr std::string_view secure_scheme = "secure://";
+    constexpr std::string_view zap_pq_scheme = "zap+pq://";
+    constexpr std::string_view zap_scheme = "zap://";
     for (size_t i = 0; i < hosts.size(); ++i)
     {
-        /// `hosts[i]` is `[secure://]host:port` (see `initFromKeeperSection` / `initFromKeeperServerSection`).
-        /// Strip the optional `secure://` scheme together with the `:port` suffix, so the host name similarity
-        /// is computed on the bare host name. Otherwise the scheme contaminates the comparison; for the
-        /// longest-common-prefix strategy it dominates entirely (a local host name never starts with
-        /// `secure://`), so all priorities tie at 0 and selection silently degenerates to random.
+        /// `hosts[i]` is `[secure://|zap+pq://|zap://]host:port`.
+        /// Strip the optional scheme together with the `:port` suffix, so the host name similarity
+        /// is computed on the bare host name.
         std::string_view host_view = hosts[i];
         if (host_view.starts_with(secure_scheme))
             host_view.remove_prefix(secure_scheme.size());
+        else if (host_view.starts_with(zap_pq_scheme))
+            host_view.remove_prefix(zap_pq_scheme.size());
+        else if (host_view.starts_with(zap_scheme))
+            host_view.remove_prefix(zap_scheme.size());
         const String node_host(host_view.substr(0, host_view.find_last_of(':')));
         get_priority_load_balancing.hostname_prefix_distance[i] = DB::getHostNamePrefixDistance(local_hostname, node_host);
         get_priority_load_balancing.hostname_levenshtein_distance[i] = DB::getHostNameLevenshteinDistance(local_hostname, node_host);
@@ -177,6 +182,8 @@ void ZooKeeperArgs::initFromKeeperSection(const Poco::Util::AbstractConfiguratio
     config.keys(config_name, keys);
 
     std::optional<DB::LoadBalancing> load_balancing;
+    bool has_explicit_quasar_tls_enabled = false;
+    bool has_explicit_quasar_pure_pq = false;
 
     for (const auto & key : keys)
     {
@@ -256,6 +263,68 @@ void ZooKeeperArgs::initFromKeeperSection(const Poco::Util::AbstractConfiguratio
         else if (key == "implementation")
         {
             implementation = config.getString(config_name + "." + key);
+            if (implementation == "zap+pq" && protocol.empty())
+                protocol = "zap+pq";
+        }
+        else if (key == "protocol")
+        {
+            protocol = config.getString(config_name + "." + key);
+            boost::algorithm::to_lower(protocol);
+            if (protocol != "zap+pq" && protocol != "zap" && protocol != "zookeeper" && !protocol.empty())
+            {
+                throw KeeperException(
+                    Coordination::Error::ZBADARGUMENTS,
+                    "Unknown zookeeper protocol '{}': expected 'zap+pq', 'zap', or 'zookeeper'",
+                    protocol);
+            }
+        }
+        else if (key == "quasar_zap")
+        {
+            if (protocol.empty())
+                protocol = "zap+pq";
+            const String qprefix = config_name + "." + key;
+            quasar_zap.client_id = config.getString(qprefix + ".client_id", quasar_zap.client_id);
+            if (config.has(qprefix + ".tls_enabled"))
+            {
+                quasar_zap.tls.enabled = config.getBool(qprefix + ".tls_enabled");
+                has_explicit_quasar_tls_enabled = true;
+            }
+            if (config.has(qprefix + ".pure_pq"))
+            {
+                quasar_zap.tls.pure_pq = config.getBool(qprefix + ".pure_pq");
+                has_explicit_quasar_pure_pq = true;
+            }
+            quasar_zap.tls.require_client_cert = config.getBool(qprefix + ".require_client_cert", true);
+            quasar_zap.tls.cert_file = config.getString(qprefix + ".cert_file", config.getString(qprefix + ".certificateFile", quasar_zap.tls.cert_file));
+            quasar_zap.tls.key_file = config.getString(qprefix + ".key_file", config.getString(qprefix + ".privateKeyFile", quasar_zap.tls.key_file));
+            quasar_zap.tls.ca_file = config.getString(qprefix + ".ca_file", config.getString(qprefix + ".caConfig", quasar_zap.tls.ca_file));
+            quasar_zap.tls.server_name = config.getString(qprefix + ".server_name", quasar_zap.tls.server_name);
+            quasar_zap.tls.groups_override = config.getString(qprefix + ".groups", quasar_zap.tls.groups_override);
+            quasar_zap.tls.sigalgs_override = config.getString(qprefix + ".sigalgs", quasar_zap.tls.sigalgs_override);
+            quasar_zap.include_cert = config.getBool(qprefix + ".include_cert", quasar_zap.include_cert);
+            quasar_zap.verify_cert = config.getBool(qprefix + ".verify_cert", quasar_zap.verify_cert);
+            quasar_zap.verify_state_hash = config.getBool(qprefix + ".verify_state_hash", quasar_zap.verify_state_hash);
+            quasar_zap.subscribe_watches = config.getBool(qprefix + ".subscribe_watches", quasar_zap.subscribe_watches);
+            quasar_zap.quorum_threshold = config.getUInt(qprefix + ".quorum_threshold", quasar_zap.quorum_threshold);
+
+            if (config.has(qprefix + ".validators"))
+            {
+                Poco::Util::AbstractConfiguration::Keys vkeys;
+                config.keys(qprefix + ".validators", vkeys);
+                for (const auto & vkey : vkeys)
+                {
+                    const String full_vkey = qprefix + ".validators." + vkey;
+                    const String vid = config.getString(full_vkey + ".id");
+                    const String hex_pk = config.getString(full_vkey + ".mldsa_pub_key_hex");
+                    auto decoded = Coordination::hexDecode(hex_pk);
+                    if (!decoded || decoded->empty())
+                        throw KeeperException(
+                            Coordination::Error::ZBADARGUMENTS,
+                            "Invalid mldsa_pub_key_hex for quasar_zap validator '{}'",
+                            vid);
+                    quasar_zap.validator_mldsa_pubkeys[vid] = std::move(*decoded);
+                }
+            }
         }
         else if (key == "zookeeper_load_balancing" || key == "keeper_load_balancing")
         {
@@ -342,6 +411,14 @@ void ZooKeeperArgs::initFromKeeperSection(const Poco::Util::AbstractConfiguratio
         }
         else
             throw KeeperException(Coordination::Error::ZBADARGUMENTS, "Unknown key {} in config file", key);
+    }
+
+    if (protocol == "zap+pq")
+    {
+        if (!has_explicit_quasar_tls_enabled)
+            quasar_zap.tls.enabled = true;
+        if (!has_explicit_quasar_pure_pq)
+            quasar_zap.tls.pure_pq = true;
     }
 
     if (load_balancing)
