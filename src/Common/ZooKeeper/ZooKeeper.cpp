@@ -3,6 +3,7 @@
 #include <Common/ZooKeeper/ZooKeeper.h>
 #include <Common/ZooKeeper/KeeperFeatureFlags.h>
 #include <Common/ZooKeeper/ZooKeeperImpl.h>
+#include <Common/ZooKeeper/QuasarClient.h>
 #include <Common/ZooKeeper/KeeperException.h>
 #include <Common/ZooKeeper/TestKeeper.h>
 
@@ -196,6 +197,24 @@ void ZooKeeper::init(ZooKeeperArgs args_, std::unique_ptr<Coordination::IKeeper>
         chassert(args.implementation == "zookeeper");
         impl = std::move(existing_impl);
         LOG_INFO(log, "Switching to connection to a more optimal node {}", impl->getConnectedHostPort());
+    }
+    else if (args.usesQuasarZAP())
+    {
+        if (args.hosts.empty())
+            throw KeeperException::fromMessage(Coordination::Error::ZBADARGUMENTS, "No hosts passed to QuasarClient constructor.");
+
+        chassert(args.availability_zones.size() == args.hosts.size());
+        if (availability_zones.empty())
+            availability_zones = args.availability_zones;
+
+        ShuffleHosts shuffled_hosts = shuffleHosts();
+        impl = std::make_unique<Coordination::QuasarClient>(shuffled_hosts, args);
+
+        LOG_INFO(
+            log,
+            "Initialized native Pure-PQ ZAP QuasarClient (zero ZK wire), connected to {}, protocol={}",
+            impl->getConnectedHostPort(),
+            args.protocol.empty() ? args.implementation : args.protocol);
     }
     else if (args.implementation == "zookeeper")
     {
@@ -2043,7 +2062,7 @@ int64_t ZooKeeper::getConnectionXid() const
 
 String ZooKeeper::getConnectedHostAvailabilityZone() const
 {
-    if (args.implementation != "zookeeper" || !impl)
+    if ((args.implementation != "zookeeper" && !args.usesQuasarZAP()) || !impl)
         return "";
     std::optional<int8_t> idx = impl->getConnectedNodeIdx();
     if (!idx)

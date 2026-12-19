@@ -21,17 +21,245 @@ ZAP_BEGIN_HEADER
 namespace zap {
 namespace schemas {
 
+ZAP_DECLARE_SCHEMA(9198e24d6e01779f);
+ZAP_DECLARE_SCHEMA(edde0313d2969ff2);
+ZAP_DECLARE_SCHEMA(dff20b960014f82d);
+ZAP_DECLARE_SCHEMA(d76718b52aec0ec2);
+ZAP_DECLARE_SCHEMA(9b509f8a08d7c6f1);
+ZAP_DECLARE_SCHEMA(fedd0ed32ce21b97);
+ZAP_DECLARE_SCHEMA(f2bf522fc81b35dc);
+ZAP_DECLARE_SCHEMA(c594a57290196580);
+ZAP_DECLARE_SCHEMA(f3748a7cf0f383eb);
+ZAP_DECLARE_SCHEMA(a6b4f215462cd5e1);
+ZAP_DECLARE_SCHEMA(8294edf15b0b7024);
+ZAP_DECLARE_SCHEMA(c5cef60b63a61ed5);
+ZAP_DECLARE_SCHEMA(8c0c4e44c6cf0592);
 ZAP_DECLARE_SCHEMA(ee0e33b15763bd12);
 ZAP_DECLARE_SCHEMA(ab65a2d95449973f);
 ZAP_DECLARE_SCHEMA(f99122dde31febf3);
 ZAP_DECLARE_SCHEMA(847ea43eb292f661);
 ZAP_DECLARE_SCHEMA(fa810f5e6c827322);
+ZAP_DECLARE_SCHEMA(9a0604f30b6c3be0);
+ZAP_DECLARE_SCHEMA(b6faf392c793b596);
+ZAP_DECLARE_SCHEMA(b9ae31cefcd84757);
+ZAP_DECLARE_SCHEMA(923fd4c0de0cff7e);
+ZAP_DECLARE_SCHEMA(af95ee6dbbb45769);
+ZAP_DECLARE_SCHEMA(8b3c92e68e4ebff4);
+ZAP_DECLARE_SCHEMA(a39fdddff803e808);
+ZAP_DECLARE_SCHEMA(ca646f5d188dfe06);
 
 }  // namespace schemas
 }  // namespace zap
 
 namespace DB {
 namespace Zap {
+
+struct AuthCredentials {
+  AuthCredentials() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(9198e24d6e01779f, 0, 4)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct ColumnChunk {
+  ColumnChunk() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(edde0313d2969ff2, 0, 3)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct ColumnarBatch {
+  ColumnarBatch() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(dff20b960014f82d, 1, 6)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct BatchInsertStream {
+  BatchInsertStream() = delete;
+
+#if !ZAP_LITE
+  class Client;
+  class Server;
+#endif  // !ZAP_LITE
+
+  struct PushBatchParams;
+  struct PushBatchResults;
+  struct FinishParams;
+  struct FinishResults;
+
+  #if !ZAP_LITE
+  struct _zapPrivate {
+    ZAP_DECLARE_INTERFACE_HEADER(d76718b52aec0ec2)
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+  };
+  #endif  // !ZAP_LITE
+};
+
+struct BatchInsertStream::PushBatchParams {
+  PushBatchParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(9b509f8a08d7c6f1, 0, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct BatchInsertStream::PushBatchResults {
+  PushBatchResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(fedd0ed32ce21b97, 1, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct BatchInsertStream::FinishParams {
+  FinishParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(f2bf522fc81b35dc, 0, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct BatchInsertStream::FinishResults {
+  FinishResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(c594a57290196580, 1, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct QueryResultStream {
+  QueryResultStream() = delete;
+
+#if !ZAP_LITE
+  class Client;
+  class Server;
+#endif  // !ZAP_LITE
+
+  struct NextChunkParams;
+  struct NextChunkResults;
+  struct CancelParams;
+  struct CancelResults;
+
+  #if !ZAP_LITE
+  struct _zapPrivate {
+    ZAP_DECLARE_INTERFACE_HEADER(f3748a7cf0f383eb)
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+  };
+  #endif  // !ZAP_LITE
+};
+
+struct QueryResultStream::NextChunkParams {
+  NextChunkParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(a6b4f215462cd5e1, 1, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct QueryResultStream::NextChunkResults {
+  NextChunkResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(8294edf15b0b7024, 2, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct QueryResultStream::CancelParams {
+  CancelParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(c5cef60b63a61ed5, 0, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct QueryResultStream::CancelResults {
+  CancelResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(8c0c4e44c6cf0592, 0, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
 
 struct Datastore {
   Datastore() = delete;
@@ -45,6 +273,14 @@ struct Datastore {
   struct InsertResults;
   struct ExecQueryParams;
   struct ExecQueryResults;
+  struct AuthenticateParams;
+  struct AuthenticateResults;
+  struct OpenInsertStreamParams;
+  struct OpenInsertStreamResults;
+  struct InsertColumnarBatchParams;
+  struct InsertColumnarBatchResults;
+  struct StreamQueryParams;
+  struct StreamQueryResults;
 
   #if !ZAP_LITE
   struct _zapPrivate {
@@ -62,7 +298,7 @@ struct Datastore::InsertParams {
   class Pipeline;
 
   struct _zapPrivate {
-    ZAP_DECLARE_STRUCT_HEADER(ab65a2d95449973f, 0, 4)
+    ZAP_DECLARE_STRUCT_HEADER(ab65a2d95449973f, 0, 5)
     #if !ZAP_LITE
     static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
     #endif  // !ZAP_LITE
@@ -92,7 +328,7 @@ struct Datastore::ExecQueryParams {
   class Pipeline;
 
   struct _zapPrivate {
-    ZAP_DECLARE_STRUCT_HEADER(847ea43eb292f661, 0, 2)
+    ZAP_DECLARE_STRUCT_HEADER(847ea43eb292f661, 0, 3)
     #if !ZAP_LITE
     static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
     #endif  // !ZAP_LITE
@@ -114,7 +350,1212 @@ struct Datastore::ExecQueryResults {
   };
 };
 
+struct Datastore::AuthenticateParams {
+  AuthenticateParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(9a0604f30b6c3be0, 0, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::AuthenticateResults {
+  AuthenticateResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(b6faf392c793b596, 1, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::OpenInsertStreamParams {
+  OpenInsertStreamParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(b9ae31cefcd84757, 0, 4)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::OpenInsertStreamResults {
+  OpenInsertStreamResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(923fd4c0de0cff7e, 0, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::InsertColumnarBatchParams {
+  InsertColumnarBatchParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(af95ee6dbbb45769, 0, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::InsertColumnarBatchResults {
+  InsertColumnarBatchResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(8b3c92e68e4ebff4, 1, 0)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::StreamQueryParams {
+  StreamQueryParams() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(a39fdddff803e808, 0, 3)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
+struct Datastore::StreamQueryResults {
+  StreamQueryResults() = delete;
+
+  class Reader;
+  class Builder;
+  class Pipeline;
+
+  struct _zapPrivate {
+    ZAP_DECLARE_STRUCT_HEADER(ca646f5d188dfe06, 0, 1)
+    #if !ZAP_LITE
+    static constexpr ::zap::_::RawBrandedSchema const* brand() { return &schema->defaultBrand; }
+    #endif  // !ZAP_LITE
+  };
+};
+
 // =======================================================================================
+
+class AuthCredentials::Reader {
+public:
+  typedef AuthCredentials Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasUser() const;
+  inline  ::zap::Text::Reader getUser() const;
+
+  inline bool hasPassword() const;
+  inline  ::zap::Text::Reader getPassword() const;
+
+  inline bool hasToken() const;
+  inline  ::zap::Text::Reader getToken() const;
+
+  inline bool hasDatabase() const;
+  inline  ::zap::Text::Reader getDatabase() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class AuthCredentials::Builder {
+public:
+  typedef AuthCredentials Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasUser();
+  inline  ::zap::Text::Builder getUser();
+  inline void setUser( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initUser(unsigned int size);
+  inline void adoptUser(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownUser();
+
+  inline bool hasPassword();
+  inline  ::zap::Text::Builder getPassword();
+  inline void setPassword( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initPassword(unsigned int size);
+  inline void adoptPassword(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownPassword();
+
+  inline bool hasToken();
+  inline  ::zap::Text::Builder getToken();
+  inline void setToken( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initToken(unsigned int size);
+  inline void adoptToken(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownToken();
+
+  inline bool hasDatabase();
+  inline  ::zap::Text::Builder getDatabase();
+  inline void setDatabase( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initDatabase(unsigned int size);
+  inline void adoptDatabase(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownDatabase();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class AuthCredentials::Pipeline {
+public:
+  typedef AuthCredentials Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class ColumnChunk::Reader {
+public:
+  typedef ColumnChunk Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasName() const;
+  inline  ::zap::Text::Reader getName() const;
+
+  inline bool hasType() const;
+  inline  ::zap::Text::Reader getType() const;
+
+  inline bool hasData() const;
+  inline  ::zap::Data::Reader getData() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class ColumnChunk::Builder {
+public:
+  typedef ColumnChunk Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasName();
+  inline  ::zap::Text::Builder getName();
+  inline void setName( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initName(unsigned int size);
+  inline void adoptName(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownName();
+
+  inline bool hasType();
+  inline  ::zap::Text::Builder getType();
+  inline void setType( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initType(unsigned int size);
+  inline void adoptType(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownType();
+
+  inline bool hasData();
+  inline  ::zap::Data::Builder getData();
+  inline void setData( ::zap::Data::Reader value);
+  inline  ::zap::Data::Builder initData(unsigned int size);
+  inline void adoptData(::zap::Orphan< ::zap::Data>&& value);
+  inline ::zap::Orphan< ::zap::Data> disownData();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class ColumnChunk::Pipeline {
+public:
+  typedef ColumnChunk Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class ColumnarBatch::Reader {
+public:
+  typedef ColumnarBatch Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasDatabase() const;
+  inline  ::zap::Text::Reader getDatabase() const;
+
+  inline bool hasTable() const;
+  inline  ::zap::Text::Reader getTable() const;
+
+  inline bool hasFormat() const;
+  inline  ::zap::Text::Reader getFormat() const;
+
+  inline  ::uint64_t getRowCount() const;
+
+  inline bool hasColumns() const;
+  inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Reader getColumns() const;
+
+  inline bool hasPayload() const;
+  inline  ::zap::Data::Reader getPayload() const;
+
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class ColumnarBatch::Builder {
+public:
+  typedef ColumnarBatch Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasDatabase();
+  inline  ::zap::Text::Builder getDatabase();
+  inline void setDatabase( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initDatabase(unsigned int size);
+  inline void adoptDatabase(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownDatabase();
+
+  inline bool hasTable();
+  inline  ::zap::Text::Builder getTable();
+  inline void setTable( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initTable(unsigned int size);
+  inline void adoptTable(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownTable();
+
+  inline bool hasFormat();
+  inline  ::zap::Text::Builder getFormat();
+  inline void setFormat( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initFormat(unsigned int size);
+  inline void adoptFormat(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownFormat();
+
+  inline  ::uint64_t getRowCount();
+  inline void setRowCount( ::uint64_t value);
+
+  inline bool hasColumns();
+  inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Builder getColumns();
+  inline void setColumns( ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Reader value);
+  inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Builder initColumns(unsigned int size);
+  inline void adoptColumns(::zap::Orphan< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>&& value);
+  inline ::zap::Orphan< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>> disownColumns();
+
+  inline bool hasPayload();
+  inline  ::zap::Data::Builder getPayload();
+  inline void setPayload( ::zap::Data::Reader value);
+  inline  ::zap::Data::Builder initPayload(unsigned int size);
+  inline void adoptPayload(::zap::Orphan< ::zap::Data>&& value);
+  inline ::zap::Orphan< ::zap::Data> disownPayload();
+
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class ColumnarBatch::Pipeline {
+public:
+  typedef ColumnarBatch Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+#if !ZAP_LITE
+class BatchInsertStream::Client
+    : public virtual ::zap::Capability::Client {
+public:
+  typedef BatchInsertStream Calls;
+  typedef BatchInsertStream Reads;
+
+  Client(decltype(nullptr));
+  explicit Client(::kj::Own< ::zap::ClientHook>&& hook);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Server*>()>>
+  Client(::kj::Own<_t>&& server);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Server*>()>>
+  Client(::kj::Rc<_t>&& server);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Client*>()>>
+  Client(::kj::Promise<_t>&& promise);
+  Client(::kj::Exception&& exception);
+  Client(Client&) = default;
+  Client(Client&&) = default;
+  Client& operator=(Client& other);
+  Client& operator=(Client&& other);
+
+  ::zap::Request< ::DB::Zap::BatchInsertStream::PushBatchParams,  ::DB::Zap::BatchInsertStream::PushBatchResults> pushBatchRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::BatchInsertStream::FinishParams,  ::DB::Zap::BatchInsertStream::FinishResults> finishRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+
+protected:
+  Client() = default;
+};
+
+class BatchInsertStream::Server
+    : public virtual ::zap::Capability::Server {
+public:
+  typedef BatchInsertStream Serves;
+
+  ::zap::Capability::Server::DispatchCallResult dispatchCall(
+      uint64_t interfaceId, uint16_t methodId,
+      ::zap::CallContext< ::zap::AnyPointer, ::zap::AnyPointer> context)
+      override;
+
+protected:
+  typedef  ::DB::Zap::BatchInsertStream::PushBatchParams PushBatchParams;
+  typedef  ::DB::Zap::BatchInsertStream::PushBatchResults PushBatchResults;
+  typedef ::zap::CallContext<PushBatchParams, PushBatchResults> PushBatchContext;
+  virtual ::kj::Promise<void> pushBatch(PushBatchContext context);
+  typedef  ::DB::Zap::BatchInsertStream::FinishParams FinishParams;
+  typedef  ::DB::Zap::BatchInsertStream::FinishResults FinishResults;
+  typedef ::zap::CallContext<FinishParams, FinishResults> FinishContext;
+  virtual ::kj::Promise<void> finish(FinishContext context);
+
+  inline  ::DB::Zap::BatchInsertStream::Client thisCap() {
+    return ::zap::Capability::Server::thisCap()
+        .template castAs< ::DB::Zap::BatchInsertStream>();
+  }
+
+  ::zap::Capability::Server::DispatchCallResult dispatchCallInternal(
+      uint16_t methodId,
+      ::zap::CallContext< ::zap::AnyPointer, ::zap::AnyPointer> context);
+};
+#endif  // !ZAP_LITE
+
+class BatchInsertStream::PushBatchParams::Reader {
+public:
+  typedef PushBatchParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasBatch() const;
+  inline  ::DB::Zap::ColumnarBatch::Reader getBatch() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class BatchInsertStream::PushBatchParams::Builder {
+public:
+  typedef PushBatchParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasBatch();
+  inline  ::DB::Zap::ColumnarBatch::Builder getBatch();
+  inline void setBatch( ::DB::Zap::ColumnarBatch::Reader value);
+  inline  ::DB::Zap::ColumnarBatch::Builder initBatch();
+  inline void adoptBatch(::zap::Orphan< ::DB::Zap::ColumnarBatch>&& value);
+  inline ::zap::Orphan< ::DB::Zap::ColumnarBatch> disownBatch();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class BatchInsertStream::PushBatchParams::Pipeline {
+public:
+  typedef PushBatchParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::ColumnarBatch::Pipeline getBatch();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class BatchInsertStream::PushBatchResults::Reader {
+public:
+  typedef PushBatchResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getWritten() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class BatchInsertStream::PushBatchResults::Builder {
+public:
+  typedef PushBatchResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getWritten();
+  inline void setWritten( ::uint64_t value);
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class BatchInsertStream::PushBatchResults::Pipeline {
+public:
+  typedef PushBatchResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class BatchInsertStream::FinishParams::Reader {
+public:
+  typedef FinishParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class BatchInsertStream::FinishParams::Builder {
+public:
+  typedef FinishParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class BatchInsertStream::FinishParams::Pipeline {
+public:
+  typedef FinishParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class BatchInsertStream::FinishResults::Reader {
+public:
+  typedef FinishResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getTotalWritten() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class BatchInsertStream::FinishResults::Builder {
+public:
+  typedef FinishResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getTotalWritten();
+  inline void setTotalWritten( ::uint64_t value);
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class BatchInsertStream::FinishResults::Pipeline {
+public:
+  typedef FinishResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+#if !ZAP_LITE
+class QueryResultStream::Client
+    : public virtual ::zap::Capability::Client {
+public:
+  typedef QueryResultStream Calls;
+  typedef QueryResultStream Reads;
+
+  Client(decltype(nullptr));
+  explicit Client(::kj::Own< ::zap::ClientHook>&& hook);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Server*>()>>
+  Client(::kj::Own<_t>&& server);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Server*>()>>
+  Client(::kj::Rc<_t>&& server);
+  template <typename _t, typename = ::kj::EnableIf< ::kj::canConvert<_t*, Client*>()>>
+  Client(::kj::Promise<_t>&& promise);
+  Client(::kj::Exception&& exception);
+  Client(Client&) = default;
+  Client(Client&&) = default;
+  Client& operator=(Client& other);
+  Client& operator=(Client&& other);
+
+  ::zap::Request< ::DB::Zap::QueryResultStream::NextChunkParams,  ::DB::Zap::QueryResultStream::NextChunkResults> nextChunkRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::QueryResultStream::CancelParams,  ::DB::Zap::QueryResultStream::CancelResults> cancelRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+
+protected:
+  Client() = default;
+};
+
+class QueryResultStream::Server
+    : public virtual ::zap::Capability::Server {
+public:
+  typedef QueryResultStream Serves;
+
+  ::zap::Capability::Server::DispatchCallResult dispatchCall(
+      uint64_t interfaceId, uint16_t methodId,
+      ::zap::CallContext< ::zap::AnyPointer, ::zap::AnyPointer> context)
+      override;
+
+protected:
+  typedef  ::DB::Zap::QueryResultStream::NextChunkParams NextChunkParams;
+  typedef  ::DB::Zap::QueryResultStream::NextChunkResults NextChunkResults;
+  typedef ::zap::CallContext<NextChunkParams, NextChunkResults> NextChunkContext;
+  virtual ::kj::Promise<void> nextChunk(NextChunkContext context);
+  typedef  ::DB::Zap::QueryResultStream::CancelParams CancelParams;
+  typedef  ::DB::Zap::QueryResultStream::CancelResults CancelResults;
+  typedef ::zap::CallContext<CancelParams, CancelResults> CancelContext;
+  virtual ::kj::Promise<void> cancel(CancelContext context);
+
+  inline  ::DB::Zap::QueryResultStream::Client thisCap() {
+    return ::zap::Capability::Server::thisCap()
+        .template castAs< ::DB::Zap::QueryResultStream>();
+  }
+
+  ::zap::Capability::Server::DispatchCallResult dispatchCallInternal(
+      uint16_t methodId,
+      ::zap::CallContext< ::zap::AnyPointer, ::zap::AnyPointer> context);
+};
+#endif  // !ZAP_LITE
+
+class QueryResultStream::NextChunkParams::Reader {
+public:
+  typedef NextChunkParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline  ::uint32_t getMaxBytes() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class QueryResultStream::NextChunkParams::Builder {
+public:
+  typedef NextChunkParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline  ::uint32_t getMaxBytes();
+  inline void setMaxBytes( ::uint32_t value);
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class QueryResultStream::NextChunkParams::Pipeline {
+public:
+  typedef NextChunkParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class QueryResultStream::NextChunkResults::Reader {
+public:
+  typedef NextChunkResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasChunk() const;
+  inline  ::zap::Data::Reader getChunk() const;
+
+  inline bool getDone() const;
+
+  inline  ::uint64_t getRowsRead() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class QueryResultStream::NextChunkResults::Builder {
+public:
+  typedef NextChunkResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasChunk();
+  inline  ::zap::Data::Builder getChunk();
+  inline void setChunk( ::zap::Data::Reader value);
+  inline  ::zap::Data::Builder initChunk(unsigned int size);
+  inline void adoptChunk(::zap::Orphan< ::zap::Data>&& value);
+  inline ::zap::Orphan< ::zap::Data> disownChunk();
+
+  inline bool getDone();
+  inline void setDone(bool value);
+
+  inline  ::uint64_t getRowsRead();
+  inline void setRowsRead( ::uint64_t value);
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class QueryResultStream::NextChunkResults::Pipeline {
+public:
+  typedef NextChunkResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class QueryResultStream::CancelParams::Reader {
+public:
+  typedef CancelParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class QueryResultStream::CancelParams::Builder {
+public:
+  typedef CancelParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class QueryResultStream::CancelParams::Pipeline {
+public:
+  typedef CancelParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class QueryResultStream::CancelResults::Reader {
+public:
+  typedef CancelResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class QueryResultStream::CancelResults::Builder {
+public:
+  typedef CancelResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class QueryResultStream::CancelResults::Pipeline {
+public:
+  typedef CancelResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
 
 #if !ZAP_LITE
 class Datastore::Client
@@ -141,6 +1582,14 @@ public:
       ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
   ::zap::Request< ::DB::Zap::Datastore::ExecQueryParams,  ::DB::Zap::Datastore::ExecQueryResults> execQueryRequest(
       ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::Datastore::AuthenticateParams,  ::DB::Zap::Datastore::AuthenticateResults> authenticateRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::Datastore::OpenInsertStreamParams,  ::DB::Zap::Datastore::OpenInsertStreamResults> openInsertStreamRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::Datastore::InsertColumnarBatchParams,  ::DB::Zap::Datastore::InsertColumnarBatchResults> insertColumnarBatchRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
+  ::zap::Request< ::DB::Zap::Datastore::StreamQueryParams,  ::DB::Zap::Datastore::StreamQueryResults> streamQueryRequest(
+      ::kj::Maybe< ::zap::MessageSize> sizeHint = kj::none);
 
 protected:
   Client() = default;
@@ -165,6 +1614,22 @@ protected:
   typedef  ::DB::Zap::Datastore::ExecQueryResults ExecQueryResults;
   typedef ::zap::CallContext<ExecQueryParams, ExecQueryResults> ExecQueryContext;
   virtual ::kj::Promise<void> execQuery(ExecQueryContext context);
+  typedef  ::DB::Zap::Datastore::AuthenticateParams AuthenticateParams;
+  typedef  ::DB::Zap::Datastore::AuthenticateResults AuthenticateResults;
+  typedef ::zap::CallContext<AuthenticateParams, AuthenticateResults> AuthenticateContext;
+  virtual ::kj::Promise<void> authenticate(AuthenticateContext context);
+  typedef  ::DB::Zap::Datastore::OpenInsertStreamParams OpenInsertStreamParams;
+  typedef  ::DB::Zap::Datastore::OpenInsertStreamResults OpenInsertStreamResults;
+  typedef ::zap::CallContext<OpenInsertStreamParams, OpenInsertStreamResults> OpenInsertStreamContext;
+  virtual ::kj::Promise<void> openInsertStream(OpenInsertStreamContext context);
+  typedef  ::DB::Zap::Datastore::InsertColumnarBatchParams InsertColumnarBatchParams;
+  typedef  ::DB::Zap::Datastore::InsertColumnarBatchResults InsertColumnarBatchResults;
+  typedef ::zap::CallContext<InsertColumnarBatchParams, InsertColumnarBatchResults> InsertColumnarBatchContext;
+  virtual ::kj::Promise<void> insertColumnarBatch(InsertColumnarBatchContext context);
+  typedef  ::DB::Zap::Datastore::StreamQueryParams StreamQueryParams;
+  typedef  ::DB::Zap::Datastore::StreamQueryResults StreamQueryResults;
+  typedef ::zap::CallContext<StreamQueryParams, StreamQueryResults> StreamQueryContext;
+  virtual ::kj::Promise<void> streamQuery(StreamQueryContext context);
 
   inline  ::DB::Zap::Datastore::Client thisCap() {
     return ::zap::Capability::Server::thisCap()
@@ -205,6 +1670,9 @@ public:
 
   inline bool hasRows() const;
   inline  ::zap::Data::Reader getRows() const;
+
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
 
 private:
   ::zap::_::StructReader _reader;
@@ -262,6 +1730,13 @@ public:
   inline void adoptRows(::zap::Orphan< ::zap::Data>&& value);
   inline ::zap::Orphan< ::zap::Data> disownRows();
 
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
 private:
   ::zap::_::StructBuilder _builder;
   template <typename, ::zap::Kind>
@@ -280,6 +1755,7 @@ public:
   inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
       : _typeless(kj::mv(typeless)) {}
 
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
 private:
   ::zap::AnyPointer::Pipeline _typeless;
   friend class ::zap::PipelineHook;
@@ -387,6 +1863,9 @@ public:
   inline bool hasFormat() const;
   inline  ::zap::Text::Reader getFormat() const;
 
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
+
 private:
   ::zap::_::StructReader _reader;
   template <typename, ::zap::Kind>
@@ -429,6 +1908,13 @@ public:
   inline void adoptFormat(::zap::Orphan< ::zap::Text>&& value);
   inline ::zap::Orphan< ::zap::Text> disownFormat();
 
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
 private:
   ::zap::_::StructBuilder _builder;
   template <typename, ::zap::Kind>
@@ -447,6 +1933,7 @@ public:
   inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
       : _typeless(kj::mv(typeless)) {}
 
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
 private:
   ::zap::AnyPointer::Pipeline _typeless;
   friend class ::zap::PipelineHook;
@@ -536,7 +2023,1377 @@ private:
 };
 #endif  // !ZAP_LITE
 
+class Datastore::AuthenticateParams::Reader {
+public:
+  typedef AuthenticateParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::AuthenticateParams::Builder {
+public:
+  typedef AuthenticateParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::AuthenticateParams::Pipeline {
+public:
+  typedef AuthenticateParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::AuthenticateResults::Reader {
+public:
+  typedef AuthenticateResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool getAuthenticated() const;
+
+  inline bool hasUser() const;
+  inline  ::zap::Text::Reader getUser() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::AuthenticateResults::Builder {
+public:
+  typedef AuthenticateResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool getAuthenticated();
+  inline void setAuthenticated(bool value);
+
+  inline bool hasUser();
+  inline  ::zap::Text::Builder getUser();
+  inline void setUser( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initUser(unsigned int size);
+  inline void adoptUser(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownUser();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::AuthenticateResults::Pipeline {
+public:
+  typedef AuthenticateResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::OpenInsertStreamParams::Reader {
+public:
+  typedef OpenInsertStreamParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasDatabase() const;
+  inline  ::zap::Text::Reader getDatabase() const;
+
+  inline bool hasTable() const;
+  inline  ::zap::Text::Reader getTable() const;
+
+  inline bool hasFormat() const;
+  inline  ::zap::Text::Reader getFormat() const;
+
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::OpenInsertStreamParams::Builder {
+public:
+  typedef OpenInsertStreamParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasDatabase();
+  inline  ::zap::Text::Builder getDatabase();
+  inline void setDatabase( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initDatabase(unsigned int size);
+  inline void adoptDatabase(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownDatabase();
+
+  inline bool hasTable();
+  inline  ::zap::Text::Builder getTable();
+  inline void setTable( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initTable(unsigned int size);
+  inline void adoptTable(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownTable();
+
+  inline bool hasFormat();
+  inline  ::zap::Text::Builder getFormat();
+  inline void setFormat( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initFormat(unsigned int size);
+  inline void adoptFormat(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownFormat();
+
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::OpenInsertStreamParams::Pipeline {
+public:
+  typedef OpenInsertStreamParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::OpenInsertStreamResults::Reader {
+public:
+  typedef OpenInsertStreamResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasStream() const;
+#if !ZAP_LITE
+  inline  ::DB::Zap::BatchInsertStream::Client getStream() const;
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::OpenInsertStreamResults::Builder {
+public:
+  typedef OpenInsertStreamResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasStream();
+#if !ZAP_LITE
+  inline  ::DB::Zap::BatchInsertStream::Client getStream();
+  inline void setStream( ::DB::Zap::BatchInsertStream::Client&& value);
+  inline void setStream( ::DB::Zap::BatchInsertStream::Client& value);
+  inline void adoptStream(::zap::Orphan< ::DB::Zap::BatchInsertStream>&& value);
+  inline ::zap::Orphan< ::DB::Zap::BatchInsertStream> disownStream();
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::OpenInsertStreamResults::Pipeline {
+public:
+  typedef OpenInsertStreamResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::BatchInsertStream::Client getStream();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::InsertColumnarBatchParams::Reader {
+public:
+  typedef InsertColumnarBatchParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasBatch() const;
+  inline  ::DB::Zap::ColumnarBatch::Reader getBatch() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::InsertColumnarBatchParams::Builder {
+public:
+  typedef InsertColumnarBatchParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasBatch();
+  inline  ::DB::Zap::ColumnarBatch::Builder getBatch();
+  inline void setBatch( ::DB::Zap::ColumnarBatch::Reader value);
+  inline  ::DB::Zap::ColumnarBatch::Builder initBatch();
+  inline void adoptBatch(::zap::Orphan< ::DB::Zap::ColumnarBatch>&& value);
+  inline ::zap::Orphan< ::DB::Zap::ColumnarBatch> disownBatch();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::InsertColumnarBatchParams::Pipeline {
+public:
+  typedef InsertColumnarBatchParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::ColumnarBatch::Pipeline getBatch();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::InsertColumnarBatchResults::Reader {
+public:
+  typedef InsertColumnarBatchResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getWritten() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::InsertColumnarBatchResults::Builder {
+public:
+  typedef InsertColumnarBatchResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline  ::uint64_t getWritten();
+  inline void setWritten( ::uint64_t value);
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::InsertColumnarBatchResults::Pipeline {
+public:
+  typedef InsertColumnarBatchResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::StreamQueryParams::Reader {
+public:
+  typedef StreamQueryParams Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasSql() const;
+  inline  ::zap::Text::Reader getSql() const;
+
+  inline bool hasFormat() const;
+  inline  ::zap::Text::Reader getFormat() const;
+
+  inline bool hasAuth() const;
+  inline  ::DB::Zap::AuthCredentials::Reader getAuth() const;
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::StreamQueryParams::Builder {
+public:
+  typedef StreamQueryParams Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasSql();
+  inline  ::zap::Text::Builder getSql();
+  inline void setSql( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initSql(unsigned int size);
+  inline void adoptSql(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownSql();
+
+  inline bool hasFormat();
+  inline  ::zap::Text::Builder getFormat();
+  inline void setFormat( ::zap::Text::Reader value);
+  inline  ::zap::Text::Builder initFormat(unsigned int size);
+  inline void adoptFormat(::zap::Orphan< ::zap::Text>&& value);
+  inline ::zap::Orphan< ::zap::Text> disownFormat();
+
+  inline bool hasAuth();
+  inline  ::DB::Zap::AuthCredentials::Builder getAuth();
+  inline void setAuth( ::DB::Zap::AuthCredentials::Reader value);
+  inline  ::DB::Zap::AuthCredentials::Builder initAuth();
+  inline void adoptAuth(::zap::Orphan< ::DB::Zap::AuthCredentials>&& value);
+  inline ::zap::Orphan< ::DB::Zap::AuthCredentials> disownAuth();
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::StreamQueryParams::Pipeline {
+public:
+  typedef StreamQueryParams Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::AuthCredentials::Pipeline getAuth();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
+class Datastore::StreamQueryResults::Reader {
+public:
+  typedef StreamQueryResults Reads;
+
+  Reader() = default;
+  inline explicit Reader(::zap::_::StructReader base): _reader(base) {}
+
+  inline ::zap::MessageSize totalSize() const {
+    return _reader.totalSize().asPublic();
+  }
+
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const {
+    return ::zap::_::structString(_reader, *_zapPrivate::brand());
+  }
+#endif  // !ZAP_LITE
+
+  inline bool hasStream() const;
+#if !ZAP_LITE
+  inline  ::DB::Zap::QueryResultStream::Client getStream() const;
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructReader _reader;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::List;
+  friend class ::zap::MessageBuilder;
+  friend class ::zap::Orphanage;
+};
+
+class Datastore::StreamQueryResults::Builder {
+public:
+  typedef StreamQueryResults Builds;
+
+  Builder() = delete;  // Deleted to discourage incorrect usage.
+                       // You can explicitly initialize to nullptr instead.
+  inline Builder(decltype(nullptr)) {}
+  inline explicit Builder(::zap::_::StructBuilder base): _builder(base) {}
+  inline operator Reader() const { return Reader(_builder.asReader()); }
+  inline Reader asReader() const { return *this; }
+
+  inline ::zap::MessageSize totalSize() const { return asReader().totalSize(); }
+#if !ZAP_LITE
+  inline ::kj::StringTree toString() const { return asReader().toString(); }
+#endif  // !ZAP_LITE
+
+  inline bool hasStream();
+#if !ZAP_LITE
+  inline  ::DB::Zap::QueryResultStream::Client getStream();
+  inline void setStream( ::DB::Zap::QueryResultStream::Client&& value);
+  inline void setStream( ::DB::Zap::QueryResultStream::Client& value);
+  inline void adoptStream(::zap::Orphan< ::DB::Zap::QueryResultStream>&& value);
+  inline ::zap::Orphan< ::DB::Zap::QueryResultStream> disownStream();
+#endif  // !ZAP_LITE
+
+private:
+  ::zap::_::StructBuilder _builder;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+  friend class ::zap::Orphanage;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::_::PointerHelpers;
+};
+
+#if !ZAP_LITE
+class Datastore::StreamQueryResults::Pipeline {
+public:
+  typedef StreamQueryResults Pipelines;
+
+  inline Pipeline(decltype(nullptr)): _typeless(nullptr) {}
+  inline explicit Pipeline(::zap::AnyPointer::Pipeline&& typeless)
+      : _typeless(kj::mv(typeless)) {}
+
+  inline  ::DB::Zap::QueryResultStream::Client getStream();
+private:
+  ::zap::AnyPointer::Pipeline _typeless;
+  friend class ::zap::PipelineHook;
+  template <typename, ::zap::Kind>
+  friend struct ::zap::ToDynamic_;
+};
+#endif  // !ZAP_LITE
+
 // =======================================================================================
+
+inline bool AuthCredentials::Reader::hasUser() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool AuthCredentials::Builder::hasUser() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader AuthCredentials::Reader::getUser() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::getUser() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void AuthCredentials::Builder::setUser( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::initUser(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void AuthCredentials::Builder::adoptUser(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> AuthCredentials::Builder::disownUser() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool AuthCredentials::Reader::hasPassword() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline bool AuthCredentials::Builder::hasPassword() {
+  return !_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader AuthCredentials::Reader::getPassword() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::getPassword() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline void AuthCredentials::Builder::setPassword( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::initPassword(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), size);
+}
+inline void AuthCredentials::Builder::adoptPassword(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> AuthCredentials::Builder::disownPassword() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+
+inline bool AuthCredentials::Reader::hasToken() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool AuthCredentials::Builder::hasToken() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader AuthCredentials::Reader::getToken() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::getToken() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void AuthCredentials::Builder::setToken( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::initToken(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), size);
+}
+inline void AuthCredentials::Builder::adoptToken(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> AuthCredentials::Builder::disownToken() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
+inline bool AuthCredentials::Reader::hasDatabase() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline bool AuthCredentials::Builder::hasDatabase() {
+  return !_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader AuthCredentials::Reader::getDatabase() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::getDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline void AuthCredentials::Builder::setDatabase( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder AuthCredentials::Builder::initDatabase(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), size);
+}
+inline void AuthCredentials::Builder::adoptDatabase(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> AuthCredentials::Builder::disownDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+
+inline bool ColumnChunk::Reader::hasName() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnChunk::Builder::hasName() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader ColumnChunk::Reader::getName() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder ColumnChunk::Builder::getName() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void ColumnChunk::Builder::setName( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder ColumnChunk::Builder::initName(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void ColumnChunk::Builder::adoptName(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> ColumnChunk::Builder::disownName() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool ColumnChunk::Reader::hasType() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnChunk::Builder::hasType() {
+  return !_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader ColumnChunk::Reader::getType() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder ColumnChunk::Builder::getType() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline void ColumnChunk::Builder::setType( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder ColumnChunk::Builder::initType(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), size);
+}
+inline void ColumnChunk::Builder::adoptType(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> ColumnChunk::Builder::disownType() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+
+inline bool ColumnChunk::Reader::hasData() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnChunk::Builder::hasData() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Data::Reader ColumnChunk::Reader::getData() const {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::zap::Data::Builder ColumnChunk::Builder::getData() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void ColumnChunk::Builder::setData( ::zap::Data::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Data::Builder ColumnChunk::Builder::initData(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Data>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), size);
+}
+inline void ColumnChunk::Builder::adoptData(
+    ::zap::Orphan< ::zap::Data>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Data> ColumnChunk::Builder::disownData() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
+inline bool ColumnarBatch::Reader::hasDatabase() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasDatabase() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader ColumnarBatch::Reader::getDatabase() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::getDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::setDatabase( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::initDatabase(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void ColumnarBatch::Builder::adoptDatabase(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> ColumnarBatch::Builder::disownDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool ColumnarBatch::Reader::hasTable() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasTable() {
+  return !_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader ColumnarBatch::Reader::getTable() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::getTable() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::setTable( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::initTable(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), size);
+}
+inline void ColumnarBatch::Builder::adoptTable(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> ColumnarBatch::Builder::disownTable() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+
+inline bool ColumnarBatch::Reader::hasFormat() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasFormat() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader ColumnarBatch::Reader::getFormat() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::getFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::setFormat( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder ColumnarBatch::Builder::initFormat(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), size);
+}
+inline void ColumnarBatch::Builder::adoptFormat(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> ColumnarBatch::Builder::disownFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
+inline  ::uint64_t ColumnarBatch::Reader::getRowCount() const {
+  return _reader.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline  ::uint64_t ColumnarBatch::Builder::getRowCount() {
+  return _builder.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void ColumnarBatch::Builder::setRowCount( ::uint64_t value) {
+  _builder.setDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+inline bool ColumnarBatch::Reader::hasColumns() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasColumns() {
+  return !_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Reader ColumnarBatch::Reader::getColumns() const {
+  return ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::get(_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Builder ColumnarBatch::Builder::getColumns() {
+  return ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::get(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::setColumns( ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::set(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), value);
+}
+inline  ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>::Builder ColumnarBatch::Builder::initColumns(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::init(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), size);
+}
+inline void ColumnarBatch::Builder::adoptColumns(
+    ::zap::Orphan< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>&& value) {
+  ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::adopt(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>> ColumnarBatch::Builder::disownColumns() {
+  return ::zap::_::PointerHelpers< ::zap::List< ::DB::Zap::ColumnChunk,  ::zap::Kind::STRUCT>>::disown(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+
+inline bool ColumnarBatch::Reader::hasPayload() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasPayload() {
+  return !_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Data::Reader ColumnarBatch::Reader::getPayload() const {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_reader.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+inline  ::zap::Data::Builder ColumnarBatch::Builder::getPayload() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::setPayload( ::zap::Data::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::set(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Data::Builder ColumnarBatch::Builder::initPayload(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Data>::init(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS), size);
+}
+inline void ColumnarBatch::Builder::adoptPayload(
+    ::zap::Orphan< ::zap::Data>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::adopt(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Data> ColumnarBatch::Builder::disownPayload() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::disown(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+
+inline bool ColumnarBatch::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS).isNull();
+}
+inline bool ColumnarBatch::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader ColumnarBatch::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder ColumnarBatch::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline ColumnarBatch::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(5));
+}
+#endif  // !ZAP_LITE
+inline void ColumnarBatch::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder ColumnarBatch::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS));
+}
+inline void ColumnarBatch::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> ColumnarBatch::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<5>() * ::zap::POINTERS));
+}
+
+#if !ZAP_LITE
+inline BatchInsertStream::Client::Client(decltype(nullptr))
+    : ::zap::Capability::Client(nullptr) {}
+inline BatchInsertStream::Client::Client(
+    ::kj::Own< ::zap::ClientHook>&& hook)
+    : ::zap::Capability::Client(::kj::mv(hook)) {}
+template <typename _t, typename>
+inline BatchInsertStream::Client::Client(::kj::Own<_t>&& server)
+    : ::zap::Capability::Client(::kj::mv(server)) {}
+template <typename _t, typename>
+inline BatchInsertStream::Client::Client(::kj::Rc<_t>&& server)
+    : ::zap::Capability::Client(server.toOwn()) {}
+template <typename _t, typename>
+inline BatchInsertStream::Client::Client(::kj::Promise<_t>&& promise)
+    : ::zap::Capability::Client(::kj::mv(promise)) {}
+inline BatchInsertStream::Client::Client(::kj::Exception&& exception)
+    : ::zap::Capability::Client(::kj::mv(exception)) {}
+inline  ::DB::Zap::BatchInsertStream::Client& BatchInsertStream::Client::operator=(Client& other) {
+  ::zap::Capability::Client::operator=(other);
+  return *this;
+}
+inline  ::DB::Zap::BatchInsertStream::Client& BatchInsertStream::Client::operator=(Client&& other) {
+  ::zap::Capability::Client::operator=(kj::mv(other));
+  return *this;
+}
+
+#endif  // !ZAP_LITE
+inline bool BatchInsertStream::PushBatchParams::Reader::hasBatch() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool BatchInsertStream::PushBatchParams::Builder::hasBatch() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::ColumnarBatch::Reader BatchInsertStream::PushBatchParams::Reader::getBatch() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::ColumnarBatch::Builder BatchInsertStream::PushBatchParams::Builder::getBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::ColumnarBatch::Pipeline BatchInsertStream::PushBatchParams::Pipeline::getBatch() {
+  return  ::DB::Zap::ColumnarBatch::Pipeline(_typeless.getPointerField(0));
+}
+#endif  // !ZAP_LITE
+inline void BatchInsertStream::PushBatchParams::Builder::setBatch( ::DB::Zap::ColumnarBatch::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::ColumnarBatch::Builder BatchInsertStream::PushBatchParams::Builder::initBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void BatchInsertStream::PushBatchParams::Builder::adoptBatch(
+    ::zap::Orphan< ::DB::Zap::ColumnarBatch>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::ColumnarBatch> BatchInsertStream::PushBatchParams::Builder::disownBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline  ::uint64_t BatchInsertStream::PushBatchResults::Reader::getWritten() const {
+  return _reader.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline  ::uint64_t BatchInsertStream::PushBatchResults::Builder::getWritten() {
+  return _builder.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void BatchInsertStream::PushBatchResults::Builder::setWritten( ::uint64_t value) {
+  _builder.setDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+inline  ::uint64_t BatchInsertStream::FinishResults::Reader::getTotalWritten() const {
+  return _reader.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline  ::uint64_t BatchInsertStream::FinishResults::Builder::getTotalWritten() {
+  return _builder.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void BatchInsertStream::FinishResults::Builder::setTotalWritten( ::uint64_t value) {
+  _builder.setDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+#if !ZAP_LITE
+inline QueryResultStream::Client::Client(decltype(nullptr))
+    : ::zap::Capability::Client(nullptr) {}
+inline QueryResultStream::Client::Client(
+    ::kj::Own< ::zap::ClientHook>&& hook)
+    : ::zap::Capability::Client(::kj::mv(hook)) {}
+template <typename _t, typename>
+inline QueryResultStream::Client::Client(::kj::Own<_t>&& server)
+    : ::zap::Capability::Client(::kj::mv(server)) {}
+template <typename _t, typename>
+inline QueryResultStream::Client::Client(::kj::Rc<_t>&& server)
+    : ::zap::Capability::Client(server.toOwn()) {}
+template <typename _t, typename>
+inline QueryResultStream::Client::Client(::kj::Promise<_t>&& promise)
+    : ::zap::Capability::Client(::kj::mv(promise)) {}
+inline QueryResultStream::Client::Client(::kj::Exception&& exception)
+    : ::zap::Capability::Client(::kj::mv(exception)) {}
+inline  ::DB::Zap::QueryResultStream::Client& QueryResultStream::Client::operator=(Client& other) {
+  ::zap::Capability::Client::operator=(other);
+  return *this;
+}
+inline  ::DB::Zap::QueryResultStream::Client& QueryResultStream::Client::operator=(Client&& other) {
+  ::zap::Capability::Client::operator=(kj::mv(other));
+  return *this;
+}
+
+#endif  // !ZAP_LITE
+inline  ::uint32_t QueryResultStream::NextChunkParams::Reader::getMaxBytes() const {
+  return _reader.getDataField< ::uint32_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, 1048576u);
+}
+
+inline  ::uint32_t QueryResultStream::NextChunkParams::Builder::getMaxBytes() {
+  return _builder.getDataField< ::uint32_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, 1048576u);
+}
+inline void QueryResultStream::NextChunkParams::Builder::setMaxBytes( ::uint32_t value) {
+  _builder.setDataField< ::uint32_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value, 1048576u);
+}
+
+inline bool QueryResultStream::NextChunkResults::Reader::hasChunk() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool QueryResultStream::NextChunkResults::Builder::hasChunk() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Data::Reader QueryResultStream::NextChunkResults::Reader::getChunk() const {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Data::Builder QueryResultStream::NextChunkResults::Builder::getChunk() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void QueryResultStream::NextChunkResults::Builder::setChunk( ::zap::Data::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Data::Builder QueryResultStream::NextChunkResults::Builder::initChunk(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Data>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void QueryResultStream::NextChunkResults::Builder::adoptChunk(
+    ::zap::Orphan< ::zap::Data>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Data>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Data> QueryResultStream::NextChunkResults::Builder::disownChunk() {
+  return ::zap::_::PointerHelpers< ::zap::Data>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool QueryResultStream::NextChunkResults::Reader::getDone() const {
+  return _reader.getDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline bool QueryResultStream::NextChunkResults::Builder::getDone() {
+  return _builder.getDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void QueryResultStream::NextChunkResults::Builder::setDone(bool value) {
+  _builder.setDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+inline  ::uint64_t QueryResultStream::NextChunkResults::Reader::getRowsRead() const {
+  return _reader.getDataField< ::uint64_t>(
+      ::zap::bounded<1>() * ::zap::ELEMENTS);
+}
+
+inline  ::uint64_t QueryResultStream::NextChunkResults::Builder::getRowsRead() {
+  return _builder.getDataField< ::uint64_t>(
+      ::zap::bounded<1>() * ::zap::ELEMENTS);
+}
+inline void QueryResultStream::NextChunkResults::Builder::setRowsRead( ::uint64_t value) {
+  _builder.setDataField< ::uint64_t>(
+      ::zap::bounded<1>() * ::zap::ELEMENTS, value);
+}
 
 #if !ZAP_LITE
 inline Datastore::Client::Client(decltype(nullptr))
@@ -701,6 +3558,45 @@ inline ::zap::Orphan< ::zap::Data> Datastore::InsertParams::Builder::disownRows(
       ::zap::bounded<3>() * ::zap::POINTERS));
 }
 
+inline bool Datastore::InsertParams::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::InsertParams::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader Datastore::InsertParams::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::InsertParams::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline Datastore::InsertParams::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(4));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::InsertParams::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::InsertParams::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+inline void Datastore::InsertParams::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> Datastore::InsertParams::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<4>() * ::zap::POINTERS));
+}
+
 inline  ::uint64_t Datastore::InsertResults::Reader::getWritten() const {
   return _reader.getDataField< ::uint64_t>(
       ::zap::bounded<0>() * ::zap::ELEMENTS);
@@ -783,6 +3679,45 @@ inline ::zap::Orphan< ::zap::Text> Datastore::ExecQueryParams::Builder::disownFo
       ::zap::bounded<1>() * ::zap::POINTERS));
 }
 
+inline bool Datastore::ExecQueryParams::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::ExecQueryParams::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader Datastore::ExecQueryParams::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::ExecQueryParams::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline Datastore::ExecQueryParams::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(2));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::ExecQueryParams::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::ExecQueryParams::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void Datastore::ExecQueryParams::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> Datastore::ExecQueryParams::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
 inline bool Datastore::ExecQueryResults::Reader::hasResult() const {
   return !_reader.getPointerField(
       ::zap::bounded<0>() * ::zap::POINTERS).isNull();
@@ -816,6 +3751,472 @@ inline ::zap::Orphan< ::zap::Data> Datastore::ExecQueryResults::Builder::disownR
   return ::zap::_::PointerHelpers< ::zap::Data>::disown(_builder.getPointerField(
       ::zap::bounded<0>() * ::zap::POINTERS));
 }
+
+inline bool Datastore::AuthenticateParams::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::AuthenticateParams::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader Datastore::AuthenticateParams::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::AuthenticateParams::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline Datastore::AuthenticateParams::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(0));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::AuthenticateParams::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::AuthenticateParams::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void Datastore::AuthenticateParams::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> Datastore::AuthenticateParams::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::AuthenticateResults::Reader::getAuthenticated() const {
+  return _reader.getDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline bool Datastore::AuthenticateResults::Builder::getAuthenticated() {
+  return _builder.getDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void Datastore::AuthenticateResults::Builder::setAuthenticated(bool value) {
+  _builder.setDataField<bool>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+inline bool Datastore::AuthenticateResults::Reader::hasUser() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::AuthenticateResults::Builder::hasUser() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::AuthenticateResults::Reader::getUser() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::AuthenticateResults::Builder::getUser() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void Datastore::AuthenticateResults::Builder::setUser( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::AuthenticateResults::Builder::initUser(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void Datastore::AuthenticateResults::Builder::adoptUser(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::AuthenticateResults::Builder::disownUser() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::OpenInsertStreamParams::Reader::hasDatabase() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::OpenInsertStreamParams::Builder::hasDatabase() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::OpenInsertStreamParams::Reader::getDatabase() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::getDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void Datastore::OpenInsertStreamParams::Builder::setDatabase( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::initDatabase(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void Datastore::OpenInsertStreamParams::Builder::adoptDatabase(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::OpenInsertStreamParams::Builder::disownDatabase() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::OpenInsertStreamParams::Reader::hasTable() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::OpenInsertStreamParams::Builder::hasTable() {
+  return !_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::OpenInsertStreamParams::Reader::getTable() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::getTable() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline void Datastore::OpenInsertStreamParams::Builder::setTable( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::initTable(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), size);
+}
+inline void Datastore::OpenInsertStreamParams::Builder::adoptTable(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::OpenInsertStreamParams::Builder::disownTable() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::OpenInsertStreamParams::Reader::hasFormat() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::OpenInsertStreamParams::Builder::hasFormat() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::OpenInsertStreamParams::Reader::getFormat() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::getFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void Datastore::OpenInsertStreamParams::Builder::setFormat( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::OpenInsertStreamParams::Builder::initFormat(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), size);
+}
+inline void Datastore::OpenInsertStreamParams::Builder::adoptFormat(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::OpenInsertStreamParams::Builder::disownFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::OpenInsertStreamParams::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::OpenInsertStreamParams::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader Datastore::OpenInsertStreamParams::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::OpenInsertStreamParams::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline Datastore::OpenInsertStreamParams::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(3));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::OpenInsertStreamParams::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::OpenInsertStreamParams::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+inline void Datastore::OpenInsertStreamParams::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> Datastore::OpenInsertStreamParams::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<3>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::OpenInsertStreamResults::Reader::hasStream() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::OpenInsertStreamResults::Builder::hasStream() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::BatchInsertStream::Client Datastore::OpenInsertStreamResults::Reader::getStream() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::BatchInsertStream::Client Datastore::OpenInsertStreamResults::Builder::getStream() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::BatchInsertStream::Client Datastore::OpenInsertStreamResults::Pipeline::getStream() {
+  return  ::DB::Zap::BatchInsertStream::Client(_typeless.getPointerField(0).asCap());
+}
+inline void Datastore::OpenInsertStreamResults::Builder::setStream( ::DB::Zap::BatchInsertStream::Client&& cap) {
+  ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(cap));
+}
+inline void Datastore::OpenInsertStreamResults::Builder::setStream( ::DB::Zap::BatchInsertStream::Client& cap) {
+  ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), cap);
+}
+inline void Datastore::OpenInsertStreamResults::Builder::adoptStream(
+    ::zap::Orphan< ::DB::Zap::BatchInsertStream>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::BatchInsertStream> Datastore::OpenInsertStreamResults::Builder::disownStream() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::BatchInsertStream>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+#endif  // !ZAP_LITE
+
+inline bool Datastore::InsertColumnarBatchParams::Reader::hasBatch() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::InsertColumnarBatchParams::Builder::hasBatch() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::ColumnarBatch::Reader Datastore::InsertColumnarBatchParams::Reader::getBatch() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::ColumnarBatch::Builder Datastore::InsertColumnarBatchParams::Builder::getBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::ColumnarBatch::Pipeline Datastore::InsertColumnarBatchParams::Pipeline::getBatch() {
+  return  ::DB::Zap::ColumnarBatch::Pipeline(_typeless.getPointerField(0));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::InsertColumnarBatchParams::Builder::setBatch( ::DB::Zap::ColumnarBatch::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::ColumnarBatch::Builder Datastore::InsertColumnarBatchParams::Builder::initBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void Datastore::InsertColumnarBatchParams::Builder::adoptBatch(
+    ::zap::Orphan< ::DB::Zap::ColumnarBatch>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::ColumnarBatch> Datastore::InsertColumnarBatchParams::Builder::disownBatch() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::ColumnarBatch>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline  ::uint64_t Datastore::InsertColumnarBatchResults::Reader::getWritten() const {
+  return _reader.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+
+inline  ::uint64_t Datastore::InsertColumnarBatchResults::Builder::getWritten() {
+  return _builder.getDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS);
+}
+inline void Datastore::InsertColumnarBatchResults::Builder::setWritten( ::uint64_t value) {
+  _builder.setDataField< ::uint64_t>(
+      ::zap::bounded<0>() * ::zap::ELEMENTS, value);
+}
+
+inline bool Datastore::StreamQueryParams::Reader::hasSql() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::StreamQueryParams::Builder::hasSql() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::StreamQueryParams::Reader::getSql() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::StreamQueryParams::Builder::getSql() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline void Datastore::StreamQueryParams::Builder::setSql( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::StreamQueryParams::Builder::initSql(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), size);
+}
+inline void Datastore::StreamQueryParams::Builder::adoptSql(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::StreamQueryParams::Builder::disownSql() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::StreamQueryParams::Reader::hasFormat() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::StreamQueryParams::Builder::hasFormat() {
+  return !_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS).isNull();
+}
+inline  ::zap::Text::Reader Datastore::StreamQueryParams::Reader::getFormat() const {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_reader.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline  ::zap::Text::Builder Datastore::StreamQueryParams::Builder::getFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::get(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+inline void Datastore::StreamQueryParams::Builder::setFormat( ::zap::Text::Reader value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::set(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), value);
+}
+inline  ::zap::Text::Builder Datastore::StreamQueryParams::Builder::initFormat(unsigned int size) {
+  return ::zap::_::PointerHelpers< ::zap::Text>::init(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), size);
+}
+inline void Datastore::StreamQueryParams::Builder::adoptFormat(
+    ::zap::Orphan< ::zap::Text>&& value) {
+  ::zap::_::PointerHelpers< ::zap::Text>::adopt(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::zap::Text> Datastore::StreamQueryParams::Builder::disownFormat() {
+  return ::zap::_::PointerHelpers< ::zap::Text>::disown(_builder.getPointerField(
+      ::zap::bounded<1>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::StreamQueryParams::Reader::hasAuth() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::StreamQueryParams::Builder::hasAuth() {
+  return !_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS).isNull();
+}
+inline  ::DB::Zap::AuthCredentials::Reader Datastore::StreamQueryParams::Reader::getAuth() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_reader.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::StreamQueryParams::Builder::getAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::get(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::AuthCredentials::Pipeline Datastore::StreamQueryParams::Pipeline::getAuth() {
+  return  ::DB::Zap::AuthCredentials::Pipeline(_typeless.getPointerField(2));
+}
+#endif  // !ZAP_LITE
+inline void Datastore::StreamQueryParams::Builder::setAuth( ::DB::Zap::AuthCredentials::Reader value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::set(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), value);
+}
+inline  ::DB::Zap::AuthCredentials::Builder Datastore::StreamQueryParams::Builder::initAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::init(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+inline void Datastore::StreamQueryParams::Builder::adoptAuth(
+    ::zap::Orphan< ::DB::Zap::AuthCredentials>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::adopt(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::AuthCredentials> Datastore::StreamQueryParams::Builder::disownAuth() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::AuthCredentials>::disown(_builder.getPointerField(
+      ::zap::bounded<2>() * ::zap::POINTERS));
+}
+
+inline bool Datastore::StreamQueryResults::Reader::hasStream() const {
+  return !_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+inline bool Datastore::StreamQueryResults::Builder::hasStream() {
+  return !_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS).isNull();
+}
+#if !ZAP_LITE
+inline  ::DB::Zap::QueryResultStream::Client Datastore::StreamQueryResults::Reader::getStream() const {
+  return ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::get(_reader.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::QueryResultStream::Client Datastore::StreamQueryResults::Builder::getStream() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::get(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+inline  ::DB::Zap::QueryResultStream::Client Datastore::StreamQueryResults::Pipeline::getStream() {
+  return  ::DB::Zap::QueryResultStream::Client(_typeless.getPointerField(0).asCap());
+}
+inline void Datastore::StreamQueryResults::Builder::setStream( ::DB::Zap::QueryResultStream::Client&& cap) {
+  ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(cap));
+}
+inline void Datastore::StreamQueryResults::Builder::setStream( ::DB::Zap::QueryResultStream::Client& cap) {
+  ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::set(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), cap);
+}
+inline void Datastore::StreamQueryResults::Builder::adoptStream(
+    ::zap::Orphan< ::DB::Zap::QueryResultStream>&& value) {
+  ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::adopt(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS), kj::mv(value));
+}
+inline ::zap::Orphan< ::DB::Zap::QueryResultStream> Datastore::StreamQueryResults::Builder::disownStream() {
+  return ::zap::_::PointerHelpers< ::DB::Zap::QueryResultStream>::disown(_builder.getPointerField(
+      ::zap::bounded<0>() * ::zap::POINTERS));
+}
+#endif  // !ZAP_LITE
 
 }  // namespace
 }  // namespace

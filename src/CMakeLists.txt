@@ -878,7 +878,12 @@ target_link_libraries (datastore_common_io PRIVATE ch_contrib::c-ares)
 
 if (TARGET OpenSSL::Crypto)
     target_link_libraries(dbms PRIVATE OpenSSL::Crypto)
-    target_link_libraries (datastore_common_io PRIVATE OpenSSL::Crypto)
+    target_link_libraries (datastore_common_io PUBLIC OpenSSL::Crypto)
+endif ()
+
+if (TARGET OpenSSL::SSL)
+    target_link_libraries(dbms PRIVATE OpenSSL::SSL)
+    target_link_libraries (datastore_common_io PUBLIC OpenSSL::SSL)
 endif ()
 
 if (ENABLE_CLIENT_AI AND TARGET ch_contrib::ai-sdk-cpp)

@@ -1,10 +1,13 @@
 #pragma once
+#include <Common/Crypto/PurePQTLS.h>
 #include <Common/StringHashForHeterogeneousLookup.h>
 #include <Common/ZooKeeper/Types.h>
 #include <Common/ZooKeeper/ZooKeeperConstants.h>
 #include <Common/GetPriorityForLoadBalancing.h>
 #include <Common/SecretString.h>
+#include <map>
 #include <unordered_map>
+#include <vector>
 
 namespace Poco::Util
 {
@@ -38,6 +41,35 @@ struct ZooKeeperArgs
 
     String zookeeper_name = "zookeeper";
     String implementation = "zookeeper";
+    /// Optional wire protocol selector: "" / "zookeeper" (legacy :9181 Jute) or
+    /// "zap+pq" / "zap" (native multiplexed Pure-PQ Quasar ZAP, zero ZK wire).
+    String protocol;
+
+    struct QuasarZAPConfiguration
+    {
+        String client_id;
+        DB::PurePQTLSConfig tls;
+        bool include_cert = true;
+        bool verify_cert = true;
+        bool verify_state_hash = true;
+        bool subscribe_watches = true;
+        uint32_t quorum_threshold = 1;
+        /// Optional validator ML-DSA-65 raw public keys (node_id -> 1952 bytes) for
+        /// cryptographic verification of QuasarCert signatures on every finalized commit.
+        std::map<String, std::vector<uint8_t>> validator_mldsa_pubkeys;
+
+        bool operator==(const QuasarZAPConfiguration &) const = default;
+    };
+    QuasarZAPConfiguration quasar_zap;
+
+    bool usesQuasarZAP() const
+    {
+        return implementation == "quasar_zap"
+            || implementation == "quasar"
+            || implementation == "zap+pq"
+            || protocol == "zap+pq"
+            || protocol == "zap";
+    }
     Strings hosts;
     Strings availability_zones;
     String auth_scheme;
