@@ -19,6 +19,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ const (
 	defaultHealthAddr        = ":8008"
 	defaultZAPPQListen       = ":9996"
 	defaultZAPBackendAddr    = "127.0.0.1:9999"
+	defaultPQTLSPath         = "/etc/hanzo/pq-zap-tls"
+	defaultPQTLSServerName   = "hanzo-pq-zap.internal"
 	defaultHTTPTimeout       = 5 * time.Second
 )
 
@@ -80,10 +83,8 @@ type Config struct {
 	LeaseKey      string
 	LeaseTTL      time.Duration
 	RenewInterval time.Duration
-	fleetPQ       bool
 	RequirePQ     bool
 	PurePQ        bool
-	purePQSet     bool
 	TLSCAFile     string
 	TLSCertFile   string
 	TLSKeyFile    string
@@ -96,7 +97,6 @@ type Config struct {
 	ZAPTLSKeyFile  string
 	ZAPClientCA    string
 	ZAPPurePQ      bool
-	zapPurePQSet   bool
 	ZAPFenceWrites bool
 }
 
@@ -162,7 +162,6 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		RenewInterval:  defaultRenewInterval,
 		RequirePQ:      true,
 		PurePQ:         true,
-		purePQSet:      true,
 		TLSCAFile:      get("DATASTORE_HA_TLS_CA"),
 		TLSCertFile:    get("DATASTORE_HA_TLS_CERT"),
 		TLSKeyFile:     get("DATASTORE_HA_TLS_KEY"),
@@ -174,8 +173,27 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		ZAPTLSKeyFile:  get("DATASTORE_ZAP_TLS_KEY"),
 		ZAPClientCA:    get("DATASTORE_ZAP_TLS_CLIENT_CA"),
 		ZAPPurePQ:      true,
-		zapPurePQSet:   true,
 		ZAPFenceWrites: true,
+	}
+
+	// Canonical zero-config PQ-TLS bundle auto-load from /etc/hanzo/pq-zap-tls
+	// (overridable via HANZO_PQ_TLS_DIR or explicit per-file env vars).
+	explicitTLSDir := get("HANZO_PQ_TLS_DIR")
+	tlsDir := defaultIfEmpty(explicitTLSDir, defaultPQTLSPath)
+	if explicitTLSDir != "" || tlsBundleExists(tlsDir) {
+		if cfg.TLSCAFile == "" && cfg.TLSCertFile == "" && cfg.TLSKeyFile == "" {
+			cfg.TLSCAFile = filepath.Join(tlsDir, "ca.crt")
+			cfg.TLSCertFile = filepath.Join(tlsDir, "tls.crt")
+			cfg.TLSKeyFile = filepath.Join(tlsDir, "tls.key")
+			if cfg.TLSServerName == "" {
+				cfg.TLSServerName = defaultPQTLSServerName
+			}
+		}
+		if cfg.ZAPClientCA == "" && cfg.ZAPTLSCertFile == "" && cfg.ZAPTLSKeyFile == "" {
+			cfg.ZAPClientCA = filepath.Join(tlsDir, "ca.crt")
+			cfg.ZAPTLSCertFile = filepath.Join(tlsDir, "tls.crt")
+			cfg.ZAPTLSKeyFile = filepath.Join(tlsDir, "tls.key")
+		}
 	}
 
 	if raw := get("DATASTORE_HA_MAX_LAG_SECONDS"); raw != "" {
@@ -212,15 +230,6 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		}
 		cfg.RenewInterval = d
 	}
-	// Pure-PQ mTLS 1.3 (MLKEM1024 + ML-DSA-65) is unconditional default.
-	// Any legacy downgrade toggle set to a falsy/invalid value fails closed.
-	for _, key := range []string{"DATASTORE_HA_REQUIRE_PQ", "DATASTORE_HA_PURE_PQ", "HANZO_HA_PURE_PQ", "DATASTORE_ZAP_PURE_PQ"} {
-		if raw := get(key); raw != "" {
-			if b, err := parseBool(raw); err != nil || !b {
-				return Config{}, fmt.Errorf("%w: %s=%q cannot disable unconditional Pure-PQ mTLS 1.3", ErrInvalidConfig, key, raw)
-			}
-		}
-	}
 	if raw := get("DATASTORE_ZAP_FENCE_WRITES"); raw != "" {
 		b, err := parseBool(raw)
 		if err != nil {
@@ -232,9 +241,6 @@ func LoadConfigFromEnv(lookup func(string) string) (Config, error) {
 		cfg.Peers = parsePeers(raw)
 	}
 
-	if err := cfg.applyFleetPQ(get); err != nil {
-		return Config{}, err
-	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -274,6 +280,11 @@ func (c Config) Validate() error {
 		return fmt.Errorf("%w: HANZO_HA_RENEW_INTERVAL (%s) must be > 0 and < HANZO_HA_LEASE_TTL (%s)",
 			ErrInvalidConfig, c.RenewInterval, c.LeaseTTL)
 	}
+	if c.ZAPPQListen != "" {
+		if err := validateZAPBackendLoopback(c.ZAPBackendAddr); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -284,10 +295,8 @@ func BuildKineConfig(cfg Config, tlsCfg *tls.Config) (kine.Config, error) {
 	if tlsCfg == nil {
 		return kine.Config{}, kine.ErrPQConfigRequired
 	}
-	if cfg.fleetPQ {
-		if tlsCfg.RootCAs == nil || tlsCfg.ServerName == "" || tlsCfg.ServerName != cfg.TLSServerName {
-			return kine.Config{}, fmt.Errorf("%w: native HA requires authenticated TLS", ErrInvalidConfig)
-		}
+	if cfg.TLSServerName != "" && tlsCfg.ServerName != cfg.TLSServerName {
+		return kine.Config{}, fmt.Errorf("%w: native HA TLS ServerName mismatch", ErrInvalidConfig)
 	}
 	if err := verifyPurePQStaticCerts(tlsCfg); err != nil {
 		return kine.Config{}, fmt.Errorf("%w: %w", err, kine.ErrNonPQCertificate)

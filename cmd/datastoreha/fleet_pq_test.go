@@ -9,6 +9,8 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -16,7 +18,6 @@ import (
 func TestDatastoreNativeSuite(t *testing.T) {
 	pki := generateMLDSA65PKI(t)
 	env := map[string]string{
-		"HANZO_PQ_CRYPTO_SUITE":        "mlkem1024-mldsa65",
 		"DATASTORE_NODE_ID":            "ds",
 		"DATASTORE_ADVERTISE_ADDR":     "127.0.0.1:9000",
 		"DATASTORE_HA_TLS_SERVER_NAME": "localhost",
@@ -28,20 +29,14 @@ func TestDatastoreNativeSuite(t *testing.T) {
 		"DATASTORE_ZAP_TLS_CLIENT_CA":  pki.caCertPath,
 	}
 	load := func() (Config, error) { return LoadConfigFromEnv(func(k string) string { return env[k] }) }
-	for key, v := range map[string]string{
-		"HANZO_PQ_CRYPTO_SUITE": "unknown", "HANZO_HA_ENDPOINTS": "http://localhost:2379",
-		"DATASTORE_HA_TLS_SERVER_NAME": "", "DATASTORE_HA_TLS_CERT": "", "DATASTORE_HA_TLS_KEY": "", "DATASTORE_HA_TLS_CA": "",
-		"DATASTORE_ZAP_TLS_CLIENT_CA": "", "DATASTORE_ZAP_TLS_CERT": "", "DATASTORE_ZAP_TLS_KEY": "",
-		"DATASTORE_ZAP_BACKEND_ADDR": "192.0.2.1:9999", "DATASTORE_HA_REQUIRE_PQ": "false",
-		"DATASTORE_HA_PURE_PQ": "false", "HANZO_HA_PURE_PQ": "off", "DATASTORE_ZAP_PURE_PQ": "0",
-	} {
-		old := env[key]
-		env[key] = v
-		if _, err := load(); !errors.Is(err, ErrInvalidConfig) {
-			t.Errorf("unsafe %s returned %v", key, err)
-		}
-		env[key] = old
+
+	// Non-loopback ZAP backend must still fail closed.
+	env["DATASTORE_ZAP_BACKEND_ADDR"] = "192.0.2.1:9999"
+	if _, err := load(); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("unsafe DATASTORE_ZAP_BACKEND_ADDR returned %v", err)
 	}
+	delete(env, "DATASTORE_ZAP_BACKEND_ADDR")
+
 	cfg, err := load()
 	if err != nil {
 		t.Fatal(err)
@@ -93,21 +88,79 @@ func TestDatastoreNativeSuite(t *testing.T) {
 	if err := store.TLSConfig.VerifyConnection(st); err == nil {
 		t.Fatal("unverified HA peer accepted")
 	}
-	// Even without HANZO_PQ_CRYPTO_SUITE, missing client CA and falsy PQ toggles MUST fail closed!
-	delete(env, "HANZO_PQ_CRYPTO_SUITE")
+	// Missing client CA MUST still fail closed!
 	delete(env, "DATASTORE_ZAP_TLS_CLIENT_CA")
 	cfg, err = load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err = LoadServerTLSConfigForConfig(cfg); !errors.Is(err, ErrInvalidConfig) {
-		t.Fatalf("missing client CA must fail closed even without HANZO_PQ_CRYPTO_SUITE, got %v", err)
+		t.Fatalf("missing client CA must fail closed, got %v", err)
 	}
-	for _, flag := range []string{"DATASTORE_HA_REQUIRE_PQ", "DATASTORE_HA_PURE_PQ", "HANZO_HA_PURE_PQ", "DATASTORE_ZAP_PURE_PQ"} {
+	env["DATASTORE_ZAP_TLS_CLIENT_CA"] = pki.caCertPath
+	// Legacy PQ-toggle env vars are ignored: Pure-PQ mTLS 1.3 remains unconditionally enabled.
+	for _, flag := range []string{
+		"HANZO_PQ_CRYPTO_SUITE",
+		"DATASTORE_HA_REQUIRE_PQ",
+		"DATASTORE_HA_PURE_PQ",
+		"HANZO_HA_PURE_PQ",
+		"DATASTORE_ZAP_PURE_PQ",
+	} {
 		env[flag] = "false"
-		if _, err := load(); !errors.Is(err, ErrInvalidConfig) {
-			t.Fatalf("%s=false must fail closed even without HANZO_PQ_CRYPTO_SUITE, got %v", flag, err)
+		gotCfg, err := load()
+		if err != nil {
+			t.Fatalf("leftover %s=false must not crash startup: %v", flag, err)
+		}
+		if !gotCfg.RequirePQ || !gotCfg.PurePQ || !gotCfg.ZAPPurePQ {
+			t.Fatalf("leftover %s=false weakened unconditional Pure-PQ config: %+v", flag, gotCfg)
 		}
 		delete(env, flag)
+	}
+}
+
+func TestZeroConfigDefaultPQTLSDir(t *testing.T) {
+	pki := generateMLDSA65PKI(t)
+	dir := t.TempDir()
+	copyFile := func(src, dst string) {
+		t.Helper()
+		b, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dst, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	copyFile(pki.caCertPath, filepath.Join(dir, "ca.crt"))
+	copyFile(pki.serverCertPath, filepath.Join(dir, "tls.crt"))
+	copyFile(pki.serverKeyPath, filepath.Join(dir, "tls.key"))
+
+	env := map[string]string{
+		"DATASTORE_NODE_ID":        "ds-0",
+		"DATASTORE_ADVERTISE_ADDR": "127.0.0.1:9000",
+		"HANZO_PQ_TLS_DIR":         dir,
+	}
+	cfg, err := LoadConfigFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatalf("LoadConfigFromEnv(zero-config TLS dir): %v", err)
+	}
+	if cfg.TLSCAFile != filepath.Join(dir, "ca.crt") ||
+		cfg.TLSCertFile != filepath.Join(dir, "tls.crt") ||
+		cfg.TLSKeyFile != filepath.Join(dir, "tls.key") ||
+		cfg.TLSServerName != defaultPQTLSServerName ||
+		cfg.ZAPClientCA != filepath.Join(dir, "ca.crt") ||
+		cfg.ZAPTLSCertFile != filepath.Join(dir, "tls.crt") ||
+		cfg.ZAPTLSKeyFile != filepath.Join(dir, "tls.key") {
+		t.Fatalf("unexpected auto-loaded TLS paths: %+v", cfg)
+	}
+	cli, pure, err := LoadClientTLSConfigForConfig(cfg)
+	if err != nil || !pure {
+		t.Fatalf("LoadClientTLSConfigForConfig(auto-loaded): pure=%v err=%v", pure, err)
+	}
+	if _, err := BuildKineConfig(cfg, cli); err != nil {
+		t.Fatalf("BuildKineConfig(auto-loaded): %v", err)
+	}
+	if _, pure, err := LoadServerTLSConfigForConfig(cfg); err != nil || !pure {
+		t.Fatalf("LoadServerTLSConfigForConfig(auto-loaded): pure=%v err=%v", pure, err)
 	}
 }
