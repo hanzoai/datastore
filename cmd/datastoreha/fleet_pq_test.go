@@ -93,14 +93,21 @@ func TestDatastoreNativeSuite(t *testing.T) {
 	if err := store.TLSConfig.VerifyConnection(st); err == nil {
 		t.Fatal("unverified HA peer accepted")
 	}
+	// Even without HANZO_PQ_CRYPTO_SUITE, missing client CA and falsy PQ toggles MUST fail closed!
 	delete(env, "HANZO_PQ_CRYPTO_SUITE")
 	delete(env, "DATASTORE_ZAP_TLS_CLIENT_CA")
 	cfg, err = load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, _, err = LoadServerTLSConfigForConfig(cfg)
-	if err != nil || server.ClientAuth != tls.NoClientCert {
-		t.Fatalf("standalone compatibility: %v", err)
+	if _, _, err = LoadServerTLSConfigForConfig(cfg); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("missing client CA must fail closed even without HANZO_PQ_CRYPTO_SUITE, got %v", err)
+	}
+	for _, flag := range []string{"DATASTORE_HA_REQUIRE_PQ", "DATASTORE_HA_PURE_PQ", "HANZO_HA_PURE_PQ", "DATASTORE_ZAP_PURE_PQ"} {
+		env[flag] = "false"
+		if _, err := load(); !errors.Is(err, ErrInvalidConfig) {
+			t.Fatalf("%s=false must fail closed even without HANZO_PQ_CRYPTO_SUITE, got %v", flag, err)
+		}
+		delete(env, flag)
 	}
 }

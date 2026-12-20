@@ -57,14 +57,14 @@ String effectiveGroups(const PurePQTLSConfig & cfg)
 {
     if (!cfg.groups_override.empty())
         return cfg.groups_override;
-    return cfg.pure_pq ? "MLKEM1024" : "MLKEM1024:X25519MLKEM768";
+    return "MLKEM1024";
 }
 
 String effectiveSigalgs(const PurePQTLSConfig & cfg)
 {
     if (!cfg.sigalgs_override.empty())
         return cfg.sigalgs_override;
-    return "mldsa65:mldsa87:mldsa44";
+    return "mldsa65:mldsa87";
 }
 
 #if USE_SSL
@@ -155,6 +155,11 @@ void loadCAFromPEM(SSL_CTX * ctx, const String & pem)
             ERR_clear_error();
             break;
         }
+        EvpPkeyPtr ca_pub(X509_get_pubkey(cert.get()), &EVP_PKEY_free);
+        if (!ca_pub || (EVP_PKEY_is_a(ca_pub.get(), "ML-DSA-65") != 1 && EVP_PKEY_is_a(ca_pub.get(), "ML-DSA-87") != 1))
+            throw Exception(
+                ErrorCodes::BAD_ARGUMENTS,
+                "PurePQTLS: CA certificate must use FIPS 204 ML-DSA-65 or ML-DSA-87");
         if (X509_STORE_add_cert(store, cert.get()) != 1)
             throw Exception(ErrorCodes::OPENSSL_ERROR, "PurePQTLS: X509_STORE_add_cert failed: {}", openSSLErrorString());
         ++loaded;
@@ -189,17 +194,16 @@ void loadCredentialsIntoContext(SSL_CTX * ctx, const PurePQTLSConfig & cfg, bool
     if (SSL_CTX_check_private_key(ctx) != 1)
         throw Exception(ErrorCodes::OPENSSL_ERROR, "PurePQTLS: private key does not match certificate: {}", openSSLErrorString());
 
-    /// Fail-closed check: verify local certificate uses FIPS 204 ML-DSA when pure_pq is enabled.
-    if (cfg.pure_pq)
+    /// Fail-closed check: local workload leaf certificate MUST use FIPS 204 ML-DSA-65.
     {
         X509 * local_cert = SSL_CTX_get0_certificate(ctx);
         if (!local_cert)
             throw Exception(ErrorCodes::OPENSSL_ERROR, "PurePQTLS: failed to inspect loaded certificate");
         EvpPkeyPtr pub(X509_get_pubkey(local_cert), &EVP_PKEY_free);
-        if (!isMLDSAPublicKey(pub.get()))
+        if (!pub || EVP_PKEY_is_a(pub.get(), "ML-DSA-65") != 1)
             throw Exception(
                 ErrorCodes::BAD_ARGUMENTS,
-                "PurePQTLS: loaded certificate key is not FIPS 204 ML-DSA (classical P-256/RSA certificates are forbidden in pure-PQ mode)");
+                "PurePQTLS: loaded leaf certificate key must be FIPS 204 ML-DSA-65 (classical, ML-DSA-44, and non-ML-DSA-65 leaves are forbidden)");
     }
 }
 
@@ -224,6 +228,7 @@ void configurePQAlgorithms(SSL_CTX * ctx, const PurePQTLSConfig & cfg)
 {
     if (SSL_CTX_set_min_proto_version(ctx, TLS1_3_VERSION) != 1 || SSL_CTX_set_max_proto_version(ctx, TLS1_3_VERSION) != 1)
         throw Exception(ErrorCodes::OPENSSL_ERROR, "PurePQTLS: failed to pin TLS 1.3 protocol version: {}", openSSLErrorString());
+    SSL_CTX_set_options(ctx, SSL_OP_NO_TICKET);
 
     const String groups = effectiveGroups(cfg);
     if (SSL_CTX_set1_groups_list(ctx, groups.c_str()) != 1)
@@ -385,25 +390,15 @@ X509Ptr signTestCertificate(
 
 } /// namespace
 
-bool isAllowedPQGroupName(std::string_view group, bool pure_pq_only)
+bool isAllowedPQGroupName(std::string_view group, bool /*pure_pq_only*/)
 {
     if (group.empty())
         return false;
 
-    static constexpr std::array<std::string_view, 6> PURE_PQ_GROUPS = {
-        "MLKEM1024", "MLKEM768", "MLKEM512", "ML-KEM-1024", "ML-KEM-768", "ML-KEM-512"
+    static constexpr std::array<std::string_view, 2> STRICT_PURE_PQ_GROUPS = {
+        "MLKEM1024", "ML-KEM-1024"
     };
-    for (auto g : PURE_PQ_GROUPS)
-        if (iequals(group, g))
-            return true;
-
-    if (pure_pq_only)
-        return false;
-
-    static constexpr std::array<std::string_view, 4> HYBRID_PQ_GROUPS = {
-        "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "X448MLKEM1024"
-    };
-    for (auto g : HYBRID_PQ_GROUPS)
+    for (auto g : STRICT_PURE_PQ_GROUPS)
         if (iequals(group, g))
             return true;
 
@@ -414,6 +409,16 @@ void validatePurePQTLSConfig(const PurePQTLSConfig & cfg, bool is_server)
 {
     if (!cfg.enabled)
         return;
+
+    if (!cfg.pure_pq)
+        throw Exception(
+            ErrorCodes::BAD_ARGUMENTS,
+            "PurePQTLS: pure_pq=false is forbidden; strict Pure-PQ mTLS 1.3 (MLKEM1024 + ML-DSA-65) is unconditional");
+
+    if (is_server && !cfg.require_client_cert)
+        throw Exception(
+            ErrorCodes::BAD_ARGUMENTS,
+            "PurePQTLS: require_client_cert=false is forbidden on server (one-way TLS prohibited)");
 
     const String groups = effectiveGroups(cfg);
     std::stringstream ss(groups);
@@ -426,12 +431,11 @@ void validatePurePQTLSConfig(const PurePQTLSConfig & cfg, bool is_server)
             continue;
         if (cleaned.starts_with('?') || cleaned.starts_with('*'))
             cleaned.erase(cleaned.begin());
-        if (!isAllowedPQGroupName(cleaned, cfg.pure_pq))
+        if (!isAllowedPQGroupName(cleaned, /*pure_pq_only=*/true))
             throw Exception(
                 ErrorCodes::BAD_ARGUMENTS,
-                "PurePQTLS: group '{}' is forbidden (pure_pq={}); classical curves like P-256/X25519 are rejected fail-closed",
-                cleaned,
-                cfg.pure_pq);
+                "PurePQTLS: group '{}' is forbidden; only pure MLKEM1024 is allowed (hybrids and classical curves rejected fail-closed)",
+                cleaned);
         ++count;
     }
     if (count == 0)
@@ -443,7 +447,7 @@ void validatePurePQTLSConfig(const PurePQTLSConfig & cfg, bool is_server)
             throw Exception(ErrorCodes::BAD_ARGUMENTS, "PurePQTLS: server certificate is required when TLS is enabled");
         if (cfg.key_file.empty() && cfg.key_pem.empty())
             throw Exception(ErrorCodes::BAD_ARGUMENTS, "PurePQTLS: server private key is required when TLS is enabled");
-        if (cfg.require_client_cert && cfg.ca_file.empty() && cfg.ca_pem.empty())
+        if (cfg.ca_file.empty() && cfg.ca_pem.empty())
             throw Exception(ErrorCodes::BAD_ARGUMENTS, "PurePQTLS: CA certificate is required for fail-closed mTLS client verification");
     }
     else
@@ -467,8 +471,7 @@ bool isMLDSAPublicKey(const EVP_PKEY * pkey)
     if (!pkey)
         return false;
     return EVP_PKEY_is_a(pkey, "ML-DSA-65") == 1
-        || EVP_PKEY_is_a(pkey, "ML-DSA-87") == 1
-        || EVP_PKEY_is_a(pkey, "ML-DSA-44") == 1;
+        || EVP_PKEY_is_a(pkey, "ML-DSA-87") == 1;
 }
 
 SSLContextPtr createPurePQTLSServerContext(const PurePQTLSConfig & cfg)
@@ -562,10 +565,10 @@ PurePQHandshakeInfo verifyNegotiatedPurePQTLS(SSL * ssl, const PurePQTLSConfig &
         const char * key_type = EVP_PKEY_get0_type_name(pkey.get());
         info.peer_pubkey_alg = key_type ? String(key_type) : String{};
 
-        if (cfg.pure_pq && !isMLDSAPublicKey(pkey.get()))
+        if (EVP_PKEY_is_a(pkey.get(), "ML-DSA-65") != 1)
             throw Exception(
                 ErrorCodes::OPENSSL_ERROR,
-                "PurePQTLS: rejected non-ML-DSA peer certificate key algorithm '{}'",
+                "PurePQTLS: rejected non-ML-DSA-65 peer leaf certificate key algorithm '{}'",
                 info.peer_pubkey_alg.empty() ? "<unknown>" : info.peer_pubkey_alg);
 
         info.peer_subject_cn = extractCommonName(peer.get());
