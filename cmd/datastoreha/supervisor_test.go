@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -434,13 +435,24 @@ func TestKinePQConfigFailClosedWithoutTLS(t *testing.T) {
 		t.Fatalf("kine.Store.Get(RequirePQ=true, nil TLS) = %v, want kine.ErrPQConfigRequired", err)
 	}
 
-	// With PQ TLS config provided, BuildKineConfig succeeds.
-	kcfg, err := BuildKineConfig(cfg, kine.PQTLSConfig(nil))
-	if err != nil {
-		t.Fatalf("BuildKineConfig(with PQTLSConfig): %v", err)
+	// Hybrid / empty PQTLSConfig without ML-DSA-65 identity & RootCAs MUST fail closed.
+	if _, err := BuildKineConfig(cfg, kine.PQTLSConfig(nil)); err == nil {
+		t.Fatal("BuildKineConfig(empty PQTLSConfig) must fail closed")
 	}
-	if !kcfg.RequirePQ || kcfg.TLSConfig == nil {
-		t.Fatalf("expected RequirePQ=true and non-nil TLSConfig: %+v", kcfg)
+
+	// With valid Pure-PQ ML-DSA-65 mTLS config, BuildKineConfig succeeds and pins MLKEM1024 only.
+	pki := generateMLDSA65PKI(t)
+	clientTLS, err := LoadClientTLSConfig(pki.caCertPath, pki.clientCertPath, pki.clientKeyPath, "localhost")
+	if err != nil {
+		t.Fatalf("LoadClientTLSConfig(ML-DSA-65): %v", err)
+	}
+	kcfg, err := BuildKineConfig(cfg, clientTLS)
+	if err != nil {
+		t.Fatalf("BuildKineConfig(with Pure-PQ TLS): %v", err)
+	}
+	if !kcfg.RequirePQ || !kcfg.PurePQ || kcfg.TLSConfig == nil ||
+		len(kcfg.TLSConfig.CurvePreferences) != 1 || kcfg.TLSConfig.CurvePreferences[0] != tls.MLKEM1024 {
+		t.Fatalf("expected strict Pure-PQ [MLKEM1024] kine config: %+v", kcfg)
 	}
 }
 

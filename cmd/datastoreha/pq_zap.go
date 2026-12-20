@@ -26,14 +26,14 @@ const (
 	defaultPQHandshakeTimeout = 5 * time.Second
 )
 
-// PQZAPGatewayConfig configures the fail-closed Post-Quantum ZAP gateway.
-// When PurePQ is true (or all configured server certificates are FIPS 204 ML-DSA),
-// the gateway enforces 100% pure post-quantum TLS 1.3 (MLKEM1024 + ML-DSA).
+// PQZAPGatewayConfig configures the unconditional strict Pure-PQ mTLS 1.3 ZAP gateway.
+// Pure-PQ mTLS 1.3 (MLKEM1024 + ML-DSA-65 leaf / ML-DSA-65/87 CA) is always
+// enforced — classical curves, hybrid X25519MLKEM768, non-ML-DSA-65 certs,
+// one-way TLS, and plaintext are rejected fail-closed.
 type PQZAPGatewayConfig struct {
 	ListenAddr       string
 	BackendAddr      string
 	TLSConfig        *tls.Config
-	PurePQ           bool
 	FenceWrites      bool
 	WriteAuthorized  func() bool
 	DialTimeout      time.Duration
@@ -49,18 +49,15 @@ type PQZAPStats struct {
 	Proxied        int64
 }
 
-// PQZAPGateway terminates strict Post-Quantum ZAP connections
-// (Pure-PQ TLS 1.3 + MLKEM1024 + ML-DSA via zap-proto.io/go/transport.WrapPurePQListener,
-// or MLKEM1024/X25519MLKEM768 via transport.WrapPQListener), verifies PQ TLS
-// state on every connection, optionally enforces fail-closed write fencing
-// against the Quasar HA supervisor, and proxies authorized traffic to the
-// local loopback ZAP backend.
+// PQZAPGateway terminates unconditional strict Pure-PQ mTLS 1.3 ZAP connections
+// (MLKEM1024 + ML-DSA-65 via zap-proto.io/go/transport.WrapPurePQListener),
+// verifies Pure-PQ mTLS state on every connection, optionally enforces fail-closed
+// write fencing against the Quasar HA supervisor, and proxies authorized traffic
+// to the local loopback ZAP backend.
 type PQZAPGateway struct {
 	cfg              PQZAPGatewayConfig
 	rawLn            net.Listener
 	pqLn             net.Listener
-	purePQ           bool
-	clientAuth       tls.ClientAuthType
 	dialTimeout      time.Duration
 	handshakeTimeout time.Duration
 	logger           *slog.Logger
@@ -86,34 +83,21 @@ func certChainIsMLDSA(cert *tls.Certificate) (bool, error) {
 			if err != nil {
 				return false, fmt.Errorf("%w: parse certificate[%d]: %v", transport.ErrPurePQRequired, i, err)
 			}
-			if !transport.IsPQCert(parsed) {
+			if !fleetCert(parsed, i > 0) {
 				return false, nil
 			}
 		}
 		return true, nil
 	}
 	if cert.Leaf != nil {
-		return transport.IsPQCert(cert.Leaf), nil
+		return fleetCert(cert.Leaf, false), nil
 	}
 	return false, fmt.Errorf("%w: empty certificate", transport.ErrPurePQRequired)
 }
 
-func isMLDSATLSConfig(cfg *tls.Config) bool {
-	if cfg == nil || len(cfg.Certificates) == 0 {
-		return false
-	}
-	for i := range cfg.Certificates {
-		ok, err := certChainIsMLDSA(&cfg.Certificates[i])
-		if err != nil || !ok {
-			return false
-		}
-	}
-	return true
-}
-
 func verifyPurePQStaticCerts(cfg *tls.Config) error {
 	if cfg == nil {
-		return nil
+		return fmt.Errorf("%w: nil TLS config", transport.ErrPurePQRequired)
 	}
 	for i := range cfg.Certificates {
 		ok, err := certChainIsMLDSA(&cfg.Certificates[i])
@@ -121,30 +105,36 @@ func verifyPurePQStaticCerts(cfg *tls.Config) error {
 			return err
 		}
 		if !ok {
-			return fmt.Errorf("%w: configured certificate[%d] is not FIPS 204 ML-DSA", transport.ErrPurePQRequired, i)
+			return fmt.Errorf("%w: configured certificate[%d] is not FIPS 204 ML-DSA-65 (or ML-DSA-65/87 CA)", transport.ErrPurePQRequired, i)
 		}
 	}
 	return nil
 }
 
-func verifyGatewayTLSState(st *tls.ConnectionState, purePQ bool, clientAuth tls.ClientAuthType) error {
-	if !purePQ {
-		return transport.VerifyPQTLSState(st)
+func verifyGatewayTLSState(st *tls.ConnectionState) error {
+	if err := transport.VerifyPurePQTLSState(st); err != nil {
+		return err
 	}
-	if clientAuth >= tls.RequireAnyClientCert || len(st.PeerCertificates) > 0 {
-		return transport.VerifyPurePQTLSState(st)
+	if st.DidResume || len(st.VerifiedChains) == 0 || len(st.PeerCertificates) == 0 {
+		return fmt.Errorf("%w: fresh verified ML-DSA-65 mTLS client identity required", transport.ErrPurePQRequired)
 	}
-	if st.Version != tls.VersionTLS13 {
-		return fmt.Errorf("%w: negotiated TLS version 0x%04x, want TLS 1.3", transport.ErrPurePQRequired, st.Version)
+	for i, cert := range st.PeerCertificates {
+		if !fleetCert(cert, i > 0) {
+			return fmt.Errorf("%w: peer certificate[%d] must be ML-DSA-65 leaf / ML-DSA-65/87 issuer", transport.ErrPurePQRequired, i)
+		}
 	}
-	if st.CurveID != tls.MLKEM1024 {
-		return fmt.Errorf("%w: negotiated curve %v, want MLKEM1024", transport.ErrPurePQRequired, st.CurveID)
+	for ci, chain := range st.VerifiedChains {
+		for i, cert := range chain {
+			if !fleetCert(cert, i > 0) {
+				return fmt.Errorf("%w: verified chain[%d][%d] must be ML-DSA-65 leaf / ML-DSA-65/87 issuer", transport.ErrPurePQRequired, ci, i)
+			}
+		}
 	}
 	return nil
 }
 
-// NewPQZAPGateway binds ListenAddr and wraps it with transport.WrapPurePQListener
-// (when PurePQ is enabled or ML-DSA certs are configured) or transport.WrapPQListener.
+// NewPQZAPGateway binds ListenAddr and unconditionally wraps it with
+// transport.WrapPurePQListener enforcing Pure-PQ mTLS 1.3 (MLKEM1024 + ML-DSA-65).
 func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 	if cfg.ListenAddr == "" {
 		return nil, fmt.Errorf("%w: PQ ZAP ListenAddr is required", ErrInvalidConfig)
@@ -152,11 +142,11 @@ func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 	if cfg.BackendAddr == "" {
 		return nil, fmt.Errorf("%w: PQ ZAP BackendAddr is required", ErrInvalidConfig)
 	}
-	if cfg.TLSConfig == nil ||
-		(len(cfg.TLSConfig.Certificates) == 0 &&
-			cfg.TLSConfig.GetCertificate == nil &&
-			cfg.TLSConfig.GetConfigForClient == nil) {
-		return nil, fmt.Errorf("%w: PQ ZAP requires server TLS certificate material (fail-closed)", ErrInvalidConfig)
+	if cfg.TLSConfig == nil || len(cfg.TLSConfig.Certificates) == 0 {
+		return nil, fmt.Errorf("%w: PQ ZAP requires server ML-DSA-65 TLS certificate material (fail-closed)", ErrInvalidConfig)
+	}
+	if cfg.TLSConfig.ClientCAs == nil {
+		return nil, fmt.Errorf("%w: %w: PQ ZAP requires ClientCAs for mutual Pure-PQ TLS (one-way TLS forbidden)", ErrInvalidConfig, transport.ErrPurePQRequired)
 	}
 	if cfg.FenceWrites && cfg.WriteAuthorized == nil {
 		return nil, fmt.Errorf("%w: PQ ZAP write fencing requires WriteAuthorized predicate (fail-closed)", ErrInvalidConfig)
@@ -175,36 +165,27 @@ func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 		logger = slog.Default()
 	}
 
-	purePQ := cfg.PurePQ
-	if !purePQ {
-		if (len(cfg.TLSConfig.CurvePreferences) == 1 && cfg.TLSConfig.CurvePreferences[0] == tls.MLKEM1024) ||
-			(len(cfg.TLSConfig.CurvePreferences) == 0 && isMLDSATLSConfig(cfg.TLSConfig)) {
-			purePQ = true
-		}
+	if err := verifyPurePQStaticCerts(cfg.TLSConfig); err != nil {
+		return nil, fmt.Errorf("datastoreha/pqzap: %w", err)
 	}
-	if purePQ {
-		if err := verifyPurePQStaticCerts(cfg.TLSConfig); err != nil {
-			return nil, fmt.Errorf("datastoreha/pqzap: %w", err)
-		}
+
+	baseCfg := cfg.TLSConfig.Clone()
+	baseCfg.ClientAuth = tls.RequireAndVerifyClientCert
+	hardened, err := fleetTLS(baseCfg)
+	if err != nil {
+		return nil, fmt.Errorf("datastoreha/pqzap: %w: %v", transport.ErrPurePQRequired, err)
 	}
 
 	rawLn, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return nil, fmt.Errorf("listen PQ ZAP %s: %w", cfg.ListenAddr, err)
 	}
-	var pqLn net.Listener
-	if purePQ {
-		pqLn = transport.WrapPurePQListener(rawLn, cfg.TLSConfig)
-	} else {
-		pqLn = transport.WrapPQListener(rawLn, cfg.TLSConfig)
-	}
+	pqLn := transport.WrapPurePQListener(rawLn, hardened)
 
 	return &PQZAPGateway{
 		cfg:              cfg,
 		rawLn:            rawLn,
 		pqLn:             pqLn,
-		purePQ:           purePQ,
-		clientAuth:       cfg.TLSConfig.ClientAuth,
 		dialTimeout:      dialTimeout,
 		handshakeTimeout: hsTimeout,
 		logger:           logger,
@@ -212,10 +193,10 @@ func NewPQZAPGateway(cfg PQZAPGatewayConfig) (*PQZAPGateway, error) {
 	}, nil
 }
 
-// PurePQ reports whether the gateway enforces 100% pure post-quantum TLS 1.3
-// (MLKEM1024 + ML-DSA certificates).
+// PurePQ reports whether the gateway enforces 100% pure post-quantum mTLS 1.3
+// (MLKEM1024 + ML-DSA-65). Always true.
 func (g *PQZAPGateway) PurePQ() bool {
-	return g.purePQ
+	return true
 }
 
 // Addr returns the listener's bound network address.
@@ -339,9 +320,9 @@ func (g *PQZAPGateway) handleConn(ctx context.Context, conn net.Conn) {
 	}
 
 	st := tlsConn.ConnectionState()
-	if err := verifyGatewayTLSState(&st, g.purePQ, g.clientAuth); err != nil {
+	if err := verifyGatewayTLSState(&st); err != nil {
 		g.rejectedTLS.Add(1)
-		g.logger.Warn("PQ ZAP state verification failed (fail-closed)", "remote", conn.RemoteAddr().String(), "pure_pq", g.purePQ, "err", err)
+		g.logger.Warn("PQ ZAP state verification failed (fail-closed)", "remote", conn.RemoteAddr().String(), "err", err)
 		return
 	}
 	g.acceptedPQ.Add(1)

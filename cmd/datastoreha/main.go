@@ -80,7 +80,6 @@ func main() {
 			ListenAddr:      cfg.ZAPPQListen,
 			BackendAddr:     cfg.ZAPBackendAddr,
 			TLSConfig:       zapTLS,
-			PurePQ:          zapPurePQ,
 			FenceWrites:     cfg.ZAPFenceWrites,
 			WriteAuthorized: func() bool { return sup.Status().WriteAuthorized },
 			Logger:          logger,
