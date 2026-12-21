@@ -791,7 +791,21 @@ bool BackupEntriesCollector::compareWithPrevious(String & mismatch_description)
     for (const auto & [database_name, database_info] : database_infos)
         databases_metadata.emplace_back(database_name, database_info.create_database_query ? database_info.create_database_query->formatWithSecretsOneLine() : "");
     for (const auto & [table_name, table_info] : table_infos)
-        tables_metadata.emplace_back(table_name, table_info.create_table_query->formatWithSecretsOneLine());
+    {
+        auto query = table_info.create_table_query;
+        if (const auto * create = query->as<const ASTCreateQuery>(); create && create->is_ordinary_view)
+        {
+            /// Ordinary views have no data parts on disk; a no-op `CREATE OR REPLACE VIEW`
+            /// with an identical SELECT body only rotates the Atomic database UUID.
+            /// Normalize UUIDs (matching BackupUtils::areTablesDefinitionsEqual) so UUID-only
+            /// view churn does not abort backup metadata collection with Code 663, while
+            /// any actual view SQL change still triggers INCONSISTENT_METADATA_FOR_BACKUP.
+            auto cloned = query->clone();
+            cloned->as<ASTCreateQuery &>().resetUUIDs();
+            query = std::move(cloned);
+        }
+        tables_metadata.emplace_back(table_name, query->formatWithSecretsOneLine());
+    }
 
     /// We need to sort the lists to make the comparison below correct.
     ::sort(databases_metadata.begin(), databases_metadata.end());
