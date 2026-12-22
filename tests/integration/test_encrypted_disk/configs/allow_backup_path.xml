@@ -1,5 +1,0 @@
-<datastore>
-    <backups>
-        <allowed_path>/backups/</allowed_path>
-    </backups>
-</datastore>

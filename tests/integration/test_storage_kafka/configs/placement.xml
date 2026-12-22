@@ -1,5 +1,0 @@
-<datastore>
-    <placement>
-        <availability_zone>datastore-test-az</availability_zone>
-    </placement>
-</datastore>

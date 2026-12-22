@@ -1,7 +1,0 @@
-<datastore>
-    <profiles>
-        <default>
-            <distributed_background_insert_batch>1</distributed_background_insert_batch>
-        </default>
-    </profiles>
-</datastore>

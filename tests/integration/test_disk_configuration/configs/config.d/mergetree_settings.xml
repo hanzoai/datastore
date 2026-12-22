@@ -1,5 +1,0 @@
-<datastore>
-    <merge_tree>
-        <storage_policy>hybrid</storage_policy>
-    </merge_tree>
-</datastore>
