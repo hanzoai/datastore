@@ -14,7 +14,6 @@ import (
 	"context"
 	"crypto/mldsa"
 	"crypto/tls"
-	"encoding/gob"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -46,16 +45,6 @@ func main() {
 	case "verify":
 		if err := runVerify(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "verify failed: %v\n", err)
-			os.Exit(1)
-		}
-	case "ls":
-		if err := runLs(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "ls failed: %v\n", err)
-			os.Exit(1)
-		}
-	case "rm":
-		if err := runRm(os.Args[2:]); err != nil {
-			fmt.Fprintf(os.Stderr, "rm failed: %v\n", err)
 			os.Exit(1)
 		}
 	default:
@@ -146,41 +135,12 @@ func ensureParentAncestors(nodes []ZNodeExport, rootPath string) []ZNodeExport {
 	return all
 }
 
-func sampleK3sHealth(healthURL string, n int) latencySummary {
-	httpCli := &http.Client{Timeout: 2 * time.Second}
-	var lats []float64
-	errs := 0
-	for i := 0; i < n; i++ {
-		t0 := time.Now()
-		resp, err := httpCli.Get(healthURL)
-		dt := float64(time.Since(t0).Microseconds()) / 1000.0
-		if err != nil || resp.StatusCode != 200 {
-			errs++
-		} else {
-			lats = append(lats, dt)
-		}
-		if resp != nil {
-			_ = resp.Body.Close()
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	return summarizeLatencies(lats, errs)
-}
-
 func migrateNodes(ctx context.Context, cli *QuasarZAPClient, nodes []ZNodeExport, batchSize int, throttle time.Duration, includeCert bool) (int, int, error) {
-	b, w, _, err := migrateNodesGuarded(ctx, cli, nodes, batchSize, throttle, includeCert, "", 0, 0)
-	return b, w, err
-}
-
-func migrateNodesGuarded(ctx context.Context, cli *QuasarZAPClient, nodes []ZNodeExport, batchSize int, throttle time.Duration, includeCert bool, k3sURL string, checkEvery int, abortP99Ms float64) (int, int, []latencySummary, error) {
 	if batchSize < 1 {
 		batchSize = 100
 	}
 	batches := 0
 	written := 0
-	nextCheck := checkEvery
-	tStart := time.Now()
-	var checks []latencySummary
 	// Group by path depth so parents in depth D always finalize before children in depth D+1.
 	for i := 0; i < len(nodes); {
 		depth := strings.Count(nodes[i].Path, "/")
@@ -190,40 +150,20 @@ func migrateNodesGuarded(ctx context.Context, cli *QuasarZAPClient, nodes []ZNod
 		}
 		n, err := cli.UpsertNodes(ctx, nodes[i:end], includeCert)
 		if err != nil {
-			return batches, written, checks, fmt.Errorf("batch %d (depth=%d range=[%d:%d]): %w", batches, depth, i, end, err)
+			return batches, written, fmt.Errorf("batch %d (depth=%d range=[%d:%d]): %w", batches, depth, i, end, err)
 		}
 		batches++
 		written += n
-		if checkEvery > 0 && written >= nextCheck {
-			elapsed := time.Since(tStart).Seconds()
-			rate := float64(written) / elapsed
-			if k3sURL != "" {
-				ls := sampleK3sHealth(k3sURL, 15)
-				checks = append(checks, ls)
-				fmt.Fprintf(os.Stderr, "[progress] %d/%d (%.1f%%) rate=%.0f/s k3s_p50=%.2fms k3s_p99=%.2fms max=%.2fms errs=%d\n",
-					written, len(nodes), 100.0*float64(written)/float64(len(nodes)), rate, ls.P50Ms, ls.P99Ms, ls.MaxMs, ls.Errors)
-				if ls.Errors > 0 || (abortP99Ms > 0 && ls.P99Ms > abortP99Ms) {
-					return batches, written, checks, fmt.Errorf("K3s health circuit-breaker tripped at %d/%d: p99=%.2fms (limit=%.1fms) errs=%d",
-						written, len(nodes), ls.P99Ms, abortP99Ms, ls.Errors)
-				}
-			} else {
-				fmt.Fprintf(os.Stderr, "[progress] %d/%d (%.1f%%) rate=%.0f/s\n",
-					written, len(nodes), 100.0*float64(written)/float64(len(nodes)), rate)
-			}
-			for nextCheck <= written {
-				nextCheck += checkEvery
-			}
-		}
 		if throttle > 0 && end < len(nodes) {
 			select {
 			case <-ctx.Done():
-				return batches, written, checks, ctx.Err()
+				return batches, written, ctx.Err()
 			case <-time.After(throttle):
 			}
 		}
 		i = end
 	}
-	return batches, written, checks, nil
+	return batches, written, nil
 }
 
 // verifyParity reads back all nodes (or a deterministic sample if sampleLimit > 0)
@@ -313,12 +253,6 @@ func runMigrate(args []string) error {
 	rootPath := fs.String("root", "/datastore", "root znode subtree to migrate")
 	exportWorkers := fs.Int("export-workers", 16, "concurrent :9181 export workers")
 	verifySamples := fs.Int("verify-samples", 0, "0 = verify 100% of migrated znodes; >0 = verify N deterministic samples")
-	skipVerify := fs.Bool("skip-verify", false, "skip 0x3A ReadLinearizable parity verification (only for online pre-seed pass)")
-	saveSnap := fs.String("save-snapshot", "", "optional path to save exported znode tree (.gob) for fast --diff-from delta pass")
-	diffFrom := fs.String("diff-from", "", "optional prior --save-snapshot .gob file: apply only changed/added upserts and deleted paths")
-	k3sHealthURL := fs.String("k3s-health-url", "http://127.0.0.1:2381/healthz", "K3s/hanzod :2381 health URL checked every --k3s-check-every znodes")
-	k3sCheckEvery := fs.Int("k3s-check-every", 10000, "check K3s health and log progress every N znodes")
-	k3sAbortP99 := fs.Float64("k3s-abort-p99-ms", 100.0, "abort migration if K3s health p99 exceeds this ms")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -332,7 +266,6 @@ func runMigrate(args []string) error {
 		stats ExportStats
 		err   error
 	)
-	tExport := time.Now()
 	if *fromSnap != "" {
 		nodes, stats, err = loadFromSnapshot(*fromSnap, *rootPath)
 	} else {
@@ -341,64 +274,7 @@ func runMigrate(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "[export] %d persistent znodes (%d bytes, skipped %d ephemeral) in %dms\n",
-		stats.PersistentNodes, stats.TotalDataBytes, stats.SkippedEphemeral, time.Since(tExport).Milliseconds())
 	nodes = ensureParentAncestors(nodes, *rootPath)
-
-	if *saveSnap != "" {
-		f, serr := os.Create(*saveSnap)
-		if serr != nil {
-			return fmt.Errorf("create snapshot %s: %w", *saveSnap, serr)
-		}
-		if eerr := gob.NewEncoder(f).Encode(nodes); eerr != nil {
-			_ = f.Close()
-			return fmt.Errorf("encode snapshot %s: %w", *saveSnap, eerr)
-		}
-		_ = f.Close()
-	}
-
-	toWrite := nodes
-	var toDelete []string
-	if *diffFrom != "" {
-		f, derr := os.Open(*diffFrom)
-		if derr != nil {
-			return fmt.Errorf("open diff-from %s: %w", *diffFrom, derr)
-		}
-		var prev []ZNodeExport
-		if gerr := gob.NewDecoder(f).Decode(&prev); gerr != nil {
-			_ = f.Close()
-			return fmt.Errorf("decode diff-from %s: %w", *diffFrom, gerr)
-		}
-		_ = f.Close()
-		prevMap := make(map[string][]byte, len(prev))
-		for _, p := range prev {
-			prevMap[p.Path] = p.Data
-		}
-		curMap := make(map[string]struct{}, len(nodes))
-		toWrite = make([]ZNodeExport, 0, 1024)
-		for _, n := range nodes {
-			curMap[n.Path] = struct{}{}
-			old, existed := prevMap[n.Path]
-			if !existed || !bytes.Equal(old, n.Data) {
-				toWrite = append(toWrite, n)
-			}
-		}
-		for _, p := range prev {
-			if _, ok := curMap[p.Path]; !ok {
-				toDelete = append(toDelete, p.Path)
-			}
-		}
-		// Delete deepest paths first so children are removed before parents.
-		sort.Slice(toDelete, func(i, j int) bool {
-			di := strings.Count(toDelete[i], "/")
-			dj := strings.Count(toDelete[j], "/")
-			if di != dj {
-				return di > dj
-			}
-			return toDelete[i] > toDelete[j]
-		})
-		fmt.Fprintf(os.Stderr, "[diff] upserts=%d deletes=%d (unchanged=%d)\n", len(toWrite), len(toDelete), len(nodes)-len(toWrite))
-	}
 
 	cli, tlsCfg, vals, err := cf.dialTarget(ctx)
 	if err != nil {
@@ -407,40 +283,16 @@ func runMigrate(args []string) error {
 	defer cli.Close()
 
 	start := time.Now()
-	deleted := 0
-	for i := 0; i < len(toDelete); i += cf.batchSize {
-		end := i + cf.batchSize
-		if end > len(toDelete) {
-			end = len(toDelete)
-		}
-		d, derr := cli.DeleteNodes(ctx, toDelete[i:end], cf.includeCert)
-		if derr != nil {
-			return fmt.Errorf("delete batch [%d:%d]: %w", i, end, derr)
-		}
-		deleted += d
-	}
-	batches, written, k3sChecks, err := migrateNodesGuarded(ctx, cli, toWrite, cf.batchSize, time.Duration(cf.throttleMs)*time.Millisecond, cf.includeCert, *k3sHealthURL, *k3sCheckEvery, *k3sAbortP99)
+	batches, written, err := migrateNodes(ctx, cli, nodes, cf.batchSize, time.Duration(cf.throttleMs)*time.Millisecond, cf.includeCert)
 	if err != nil {
 		return err
 	}
 	importDur := time.Since(start)
 
-	var checked int
-	var sha string
-	var verifyDur time.Duration
-	if !*skipVerify {
-		verifyStart := time.Now()
-		checked, sha, err = verifyParity(ctx, cf.toAddr, tlsCfg, vals, cf.threshold, nodes, cf.verifyWorker, *verifySamples)
-		if err != nil {
-			return fmt.Errorf("parity verification failed: %w", err)
-		}
-		verifyDur = time.Since(verifyStart)
-	}
-	var maxK3sP99 float64
-	for _, c := range k3sChecks {
-		if c.P99Ms > maxK3sP99 {
-			maxK3sP99 = c.P99Ms
-		}
+	verifyStart := time.Now()
+	checked, sha, err := verifyParity(ctx, cf.toAddr, tlsCfg, vals, cf.threshold, nodes, cf.verifyWorker, *verifySamples)
+	if err != nil {
+		return fmt.Errorf("parity verification failed: %w", err)
 	}
 	out := map[string]any{
 		"ok":                true,
@@ -451,71 +303,13 @@ func runMigrate(args []string) error {
 		"data_bytes":        stats.TotalDataBytes,
 		"batches":           batches,
 		"written_nodes":     written,
-		"deleted_nodes":     deleted,
 		"import_ms":         importDur.Milliseconds(),
 		"verified_nodes":    checked,
-		"verify_ms":         verifyDur.Milliseconds(),
+		"verify_ms":         time.Since(verifyStart).Milliseconds(),
 		"tree_sha256":       sha,
-		"k3s_checks":        len(k3sChecks),
-		"k3s_max_p99_ms":    maxK3sP99,
 	}
 	enc, _ := json.MarshalIndent(out, "", "  ")
 	fmt.Println(string(enc))
-	return nil
-}
-
-func runLs(args []string) error {
-	fs := flag.NewFlagSet("ls", flag.ContinueOnError)
-	cf := bindCommonFlags(fs)
-	path := fs.String("path", "/", "znode path to list")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	ctx := context.Background()
-	cli, _, _, err := cf.dialTarget(ctx)
-	if err != nil {
-		return err
-	}
-	defer cli.Close()
-	kr, _, err := cli.ReadLinearizable(ctx, WireKeeperReq{Op: opList, Path: *path})
-	if err != nil {
-		return err
-	}
-	if kr.Err != zkErrOK {
-		return fmt.Errorf("ls %s: zk err %d", *path, kr.Err)
-	}
-	sort.Strings(kr.Children)
-	fmt.Printf("path=%s children=%d\n", *path, len(kr.Children))
-	for _, c := range kr.Children {
-		fmt.Println(" ", c)
-	}
-	return nil
-}
-
-func runRm(args []string) error {
-	fs := flag.NewFlagSet("rm", flag.ContinueOnError)
-	cf := bindCommonFlags(fs)
-	path := fs.String("path", "", "znode subtree path to remove recursively")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if *path == "" || *path == "/" {
-		return fmt.Errorf("refusing to remove empty or root path %q", *path)
-	}
-	ctx := context.Background()
-	cli, _, _, err := cf.dialTarget(ctx)
-	if err != nil {
-		return err
-	}
-	defer cli.Close()
-	if err := cli.RemoveRecursive(ctx, *path, 0, cf.includeCert); err != nil {
-		return err
-	}
-	kr, _, err := cli.ReadLinearizable(ctx, WireKeeperReq{Op: opExists, Path: *path})
-	if err != nil {
-		return err
-	}
-	fmt.Printf("removed=%s exists_err=%d\n", *path, kr.Err)
 	return nil
 }
 

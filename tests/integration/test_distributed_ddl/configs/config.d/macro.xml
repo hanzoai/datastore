@@ -1,0 +1,5 @@
+<datastore>
+        <macros>
+                <cluster>cluster_no_replicas</cluster>
+        </macros>
+</datastore>

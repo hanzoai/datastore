@@ -1,0 +1,35 @@
+set(DATASTORE_SERVER_SOURCES
+    FilesystemIsolationPaths.cpp
+    MetricsTransmitter.cpp
+    Server.cpp
+)
+
+set (DATASTORE_SERVER_LINK
+    PRIVATE
+        datastore_aggregate_functions
+        datastore_common_config
+        datastore_common_io
+        datastore_common_zookeeper_base
+        datastore_common_zookeeper
+        datastore_functions
+        datastore_parsers
+        datastore_storages_system
+        datastore_table_functions
+
+    PUBLIC
+        daemon
+)
+if (TARGET ch_contrib::jemalloc)
+    list(APPEND DATASTORE_SERVER_LINK PRIVATE ch_contrib::jemalloc)
+endif()
+if (TARGET ch_contrib::azure_sdk)
+    list(APPEND DATASTORE_SERVER_LINK PRIVATE ch_contrib::azure_sdk)
+endif()
+
+# Track dependencies for #embed directives so that changes to embedded files trigger recompilation.
+set_source_files_properties(Server.cpp PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/embedded.xml")
+
+datastore_program_add(server)
+
+install(FILES config.xml users.xml DESTINATION "${DATASTORE_ETC_DIR}/datastore-server" COMPONENT datastore)

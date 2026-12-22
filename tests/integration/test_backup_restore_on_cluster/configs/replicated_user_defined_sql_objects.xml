@@ -1,0 +1,3 @@
+<datastore>
+    <user_defined_zookeeper_path>/clickhouse/udf</user_defined_zookeeper_path>
+</datastore>

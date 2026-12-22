@@ -1,0 +1,8 @@
+<datastore>
+    <users>
+        <default>
+            <password></password>
+            <profile>default</profile>
+        </default>
+    </users>
+</datastore>

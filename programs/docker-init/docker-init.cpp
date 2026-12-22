@@ -1,0 +1,1168 @@
+/// datastore docker-init — Docker entrypoint for distroless Datastore images.
+/// Replaces entrypoint.sh in shell-free environments (no bash, no coreutils).
+///
+/// Usage:
+///   datastore docker-init [--keeper] [-- <extra-server-args>...]
+///
+/// Environment variables (same as entrypoint.sh):
+///   DATASTORE_CONFIG, DATASTORE_RUN_AS_ROOT, DATASTORE_DO_NOT_CHOWN,
+///   DATASTORE_UID, DATASTORE_GID, DATASTORE_USER, DATASTORE_PASSWORD,
+///   DATASTORE_PASSWORD_FILE, DATASTORE_DB, DATASTORE_DEFAULT_ACCESS_MANAGEMENT,
+///   DATASTORE_SKIP_USER_SETUP, DATASTORE_ALWAYS_RUN_INITDB_SCRIPTS,
+///   DATASTORE_INIT_TIMEOUT, DATASTORE_WATCHDOG_ENABLE, KEEPER_CONFIG
+
+#include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <fcntl.h>
+#include <grp.h>
+#include <pwd.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+namespace fs = std::filesystem;
+
+namespace
+{
+
+/// Path to the datastore multi-tool binary, derived from argv[0].
+/// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+[[clang::no_destroy]] std::string g_datastore_binary;
+
+/// Set by the SIGTERM/SIGINT handler during init to request graceful shutdown.
+/// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+volatile sig_atomic_t g_shutdown_requested = 0;
+
+/// PID of the temporary init server, so the signal handler can forward SIGTERM.
+/// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+volatile pid_t g_init_server_pid = 0;
+
+void shutdownHandler(int sig)
+{
+    g_shutdown_requested = 1;
+
+    /// Forward the signal to the temporary server if one is running.
+    pid_t pid = g_init_server_pid;
+    if (pid > 0)
+        kill(pid, sig);
+}
+
+/// Get an environment variable value, returning default_value if not set.
+std::string getEnv(const char * name, const std::string & default_value = "")
+{
+    const char * val = std::getenv(name); // NOLINT(concurrency-mt-unsafe)
+    return val ? std::string(val) : default_value;
+}
+
+#if defined(OS_LINUX)
+/// Set a resource limit. Returns false if this process is not permitted to, e.g. it raises a hard limit without
+/// the `SYS_RESOURCE` capability: then the limit stays as it is.
+bool trySetResourceLimit(int resource, rlim_t soft, rlim_t hard)
+{
+    const struct rlimit limit{.rlim_cur = soft, .rlim_max = hard};
+    return setrlimit(resource, &limit) == 0;
+}
+#endif
+
+/// The server adjusts some of its resource limits by itself, but it runs as an unprivileged user, which can only raise
+/// a soft limit up to the hard one. Raising a hard limit requires the `SYS_RESOURCE` capability (e.g. `docker run
+/// --cap-add=SYS_RESOURCE`), and the server does not have it after `clickhouse su` switches the user, even if the
+/// container does. The limits are inherited, so they are raised here, as far as this process is permitted to: without
+/// the capability the hard limits stay as they are. The same as `raise_resource_limits` in entrypoint.sh.
+/// `has_max_open_files` tells if `max_open_files` is set in the configuration or in the arguments of the server.
+void raiseResourceLimits([[maybe_unused]] bool has_max_open_files)
+{
+#if defined(OS_LINUX)
+    struct rlimit limit{};
+
+    /// Pending signals (`ulimit -i`). The query profiler keeps a couple of timers for every thread of the server, and
+    /// every timer takes a slot in the queue of pending signals of the user, which is shared by all the processes of
+    /// the user on the host, including the ones in other containers. When the queue is full, the server cannot create
+    /// the timers: it logs `CANNOT_CREATE_TIMER` and does not profile the affected threads. The server raises this
+    /// limit only if `pending_signals` is configured, so the soft limit is raised here as well.
+    if (!trySetResourceLimit(RLIMIT_SIGPENDING, RLIM_INFINITY, RLIM_INFINITY)
+        && getrlimit(RLIMIT_SIGPENDING, &limit) == 0 && limit.rlim_cur < limit.rlim_max
+        && !trySetResourceLimit(RLIMIT_SIGPENDING, limit.rlim_max, limit.rlim_max))
+    {
+        /// The profiler is optional: the server starts even if a sandbox does not let it change the limit.
+        std::cerr << "docker-init: warning: cannot raise the limit of pending signals: " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+    }
+
+    /// Threads (`ulimit -u`), counted for the user on the whole host as well. The server raises the soft limit up to
+    /// the hard one and warns if it is lower than 30000.
+    trySetResourceLimit(RLIMIT_NPROC, RLIM_INFINITY, RLIM_INFINITY);
+
+    /// The size of a core dump (`ulimit -c`). The server sets the soft limit to `core_dump.size_limit`, so only the
+    /// hard one is lifted.
+    if (getrlimit(RLIMIT_CORE, &limit) == 0)
+        trySetResourceLimit(RLIMIT_CORE, limit.rlim_cur, RLIM_INFINITY);
+
+    /// Open files (`ulimit -n`). The server raises the soft limit to `max_open_files`, or up to the hard limit if it
+    /// is not set. So the hard limit is lifted only if `max_open_files` is set, and it is lifted up to the system
+    /// maximum: the value is for the server to parse (e.g. `100K`). Without `max_open_files` the server would raise
+    /// its soft limit up to that maximum as well, and the maximum can be two billion.
+    if (has_max_open_files && getrlimit(RLIMIT_NOFILE, &limit) == 0)
+    {
+        rlim_t system_maximum = 0;
+        std::ifstream nr_open("/proc/sys/fs/nr_open");
+        if (nr_open >> system_maximum && system_maximum > limit.rlim_max)
+            trySetResourceLimit(RLIMIT_NOFILE, limit.rlim_cur, system_maximum);
+    }
+#endif
+}
+
+/// Build an execvp-compatible argv array from a vector of strings.
+std::vector<char *> buildArgv(const std::vector<std::string> & args)
+{
+    std::vector<char *> argv;
+    argv.reserve(args.size() + 1);
+    for (const auto & a : args)
+        argv.push_back(const_cast<char *>(a.c_str())); // NOLINT(cppcoreguidelines-pro-type-const-cast)
+    argv.push_back(nullptr);
+    return argv;
+}
+
+/// Run a command and wait for it. Returns the exit code (or -1 on error).
+int runCommand(const std::vector<std::string> & args)
+{
+    pid_t pid = fork();
+    if (pid < 0)
+        return -1;
+
+    if (pid == 0)
+    {
+        auto argv = buildArgv(args);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0)
+        if (errno != EINTR)
+            return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+/// Run a command, capture its stdout, return {exit_code, output_lines}.
+std::pair<int, std::vector<std::string>> captureCommand(const std::vector<std::string> & args)
+{
+    int pipefd[2];
+    if (pipe(pipefd) < 0)
+        return {-1, {}};
+
+    pid_t pid = fork();
+    if (pid < 0)
+    {
+        (void)close(pipefd[0]);
+        (void)close(pipefd[1]);
+        return {-1, {}};
+    }
+
+    if (pid == 0)
+    {
+        (void)close(pipefd[0]);
+        if (dup2(pipefd[1], STDOUT_FILENO) < 0)
+            _exit(127);
+        (void)close(pipefd[1]);
+
+        /// Suppress stderr to avoid noise from --try extractions.
+        int devnull = open("/dev/null", O_WRONLY);
+        if (devnull >= 0)
+        {
+            (void)dup2(devnull, STDERR_FILENO);
+            (void)close(devnull);
+        }
+
+        auto argv = buildArgv(args);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    (void)close(pipefd[1]);
+
+    std::string output;
+    char buf[4096];
+    ssize_t n = 0;
+    while ((n = read(pipefd[0], buf, sizeof(buf))) > 0)
+        output.append(buf, static_cast<size_t>(n));
+    (void)close(pipefd[0]);
+
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0)
+        if (errno != EINTR)
+            return {-1, {}};
+
+    /// Split output into non-empty lines.
+    std::vector<std::string> lines;
+    {
+        size_t pos = 0;
+        while (pos < output.size())
+        {
+            size_t found = output.find('\n', pos);
+            if (found == std::string::npos)
+                found = output.size();
+            std::string line = output.substr(pos, found - pos);
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (!line.empty())
+                lines.push_back(std::move(line));
+            pos = found + 1;
+        }
+    }
+
+    return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, std::move(lines)};
+}
+
+/// Run two commands connected by a pipe: lhs | rhs.
+/// Returns the exit code of the rhs process.
+int runPipeline(const std::vector<std::string> & lhs, const std::vector<std::string> & rhs)
+{
+    int pipefd[2];
+    if (pipe(pipefd) < 0)
+        return -1;
+
+    pid_t lhs_pid = fork();
+    if (lhs_pid < 0)
+    {
+        (void)close(pipefd[0]);
+        (void)close(pipefd[1]);
+        return -1;
+    }
+    if (lhs_pid == 0)
+    {
+        (void)close(pipefd[0]);
+        (void)dup2(pipefd[1], STDOUT_FILENO);
+        (void)close(pipefd[1]);
+        auto argv = buildArgv(lhs);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    pid_t rhs_pid = fork();
+    if (rhs_pid < 0)
+    {
+        (void)close(pipefd[0]);
+        (void)close(pipefd[1]);
+        kill(lhs_pid, SIGTERM);
+        while (waitpid(lhs_pid, nullptr, 0) < 0 && errno == EINTR) {}
+        return -1;
+    }
+    if (rhs_pid == 0)
+    {
+        (void)close(pipefd[1]);
+        (void)dup2(pipefd[0], STDIN_FILENO);
+        (void)close(pipefd[0]);
+        auto argv = buildArgv(rhs);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    (void)close(pipefd[0]);
+    (void)close(pipefd[1]);
+
+    int lhs_status = 0;
+    int rhs_status = 0;
+    while (waitpid(lhs_pid, &lhs_status, 0) < 0 && errno == EINTR) {}
+    while (waitpid(rhs_pid, &rhs_status, 0) < 0 && errno == EINTR) {}
+
+    return WIFEXITED(rhs_status) ? WEXITSTATUS(rhs_status) : -1;
+}
+
+/// Returns true if the string is a safe Datastore identifier:
+/// alphanumeric + underscore, not starting with a digit.
+/// Used to validate DATASTORE_USER and DATASTORE_DB before embedding in SQL/XML.
+bool isValidIdentifier(const std::string & s)
+{
+    if (s.empty())
+        return false;
+    if (std::isdigit(static_cast<unsigned char>(s[0])))
+        return false;
+    for (unsigned char c : s)
+        if (!std::isalnum(c) && c != '_')
+            return false;
+    return true;
+}
+
+/// Extract a single value from a Datastore config key via `datastore extract-from-config`.
+/// Returns an empty string if the key is absent (--try flag suppresses errors).
+std::string extractConfigValue(const std::string & config_file, const std::string & key, bool use_users = false)
+{
+    std::vector<std::string> args = {
+        g_datastore_binary, "extract-from-config",
+        "--config-file", config_file,
+        "--key", key,
+        "--try",
+    };
+    if (use_users)
+        args.emplace_back("--users");
+
+    auto [code, lines] = captureCommand(args);
+    return (code == 0 && !lines.empty()) ? lines[0] : std::string{};
+}
+
+/// Extract multiple values from a Datastore config key (wildcard patterns return multiple lines).
+std::vector<std::string> extractConfigValues(const std::string & config_file, const std::string & key)
+{
+    auto [code, lines] = captureCommand({
+        g_datastore_binary, "extract-from-config",
+        "--config-file", config_file,
+        "--key", key,
+        "--try",
+    });
+    return (code == 0) ? std::move(lines) : std::vector<std::string>{};
+}
+
+/// Recursively chown a path. Logs warnings but does not abort on failure.
+void recursiveChown(const std::string & path_str, uid_t uid, gid_t gid)
+{
+    if (lchown(path_str.c_str(), uid, gid) < 0)
+        std::cerr << "docker-init: warning: lchown " << path_str << ": " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+
+    std::error_code ec;
+    if (!fs::is_directory(path_str, ec))
+        return;
+
+    for (const auto & entry : fs::recursive_directory_iterator(path_str, fs::directory_options::skip_permission_denied, ec))
+    {
+        if (lchown(entry.path().c_str(), uid, gid) < 0)
+            std::cerr << "docker-init: warning: lchown " << entry.path() << ": " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+    }
+}
+
+/// Create a directory (and all parents) and optionally chown it.
+///
+/// Three cases:
+///   1. do_chown=true (root, normal mode): create with fs::create_directories, then chown.
+///   2. do_chown=false, running as root (DATASTORE_DO_NOT_CHOWN=1): delegate to
+///      `datastore su UID:GID` so the directory is created as the target user.
+///      This handles NFS mounts where root is mapped to nobody.
+///   3. do_chown=false, running as non-root: create directly — we are already the target user.
+bool createDirectoryAndChown(const std::string & dir, uid_t uid, gid_t gid, bool do_chown)
+{
+    if (dir.empty())
+        return true;
+
+    if (do_chown)
+    {
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        if (ec)
+        {
+            std::cerr << "docker-init: couldn't create directory " << dir << ": " << ec.message() << "\n";
+            return false;
+        }
+
+        /// Chown only if the owner needs to change (avoids slow recursive chown on already-correct dirs).
+        struct stat st{};
+        if (stat(dir.c_str(), &st) == 0 && (st.st_uid != uid || st.st_gid != gid))
+            recursiveChown(dir, uid, gid);
+
+        return true;
+    }
+
+    if (getuid() == 0)
+    {
+        /// Running as root with DATASTORE_DO_NOT_CHOWN or DATASTORE_RUN_AS_ROOT.
+        /// On NFS mounts root may be remapped to nobody, so create the directory as
+        /// the target user. Fork a child that drops privileges before calling
+        /// fs::create_directories — distroless has no mkdir binary.
+        pid_t pid = fork();
+        if (pid < 0)
+        {
+            std::cerr << "docker-init: fork failed for directory creation: " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+            return false;
+        }
+        if (pid == 0)
+        {
+            if (setgroups(0, nullptr) < 0 || setgid(gid) < 0 || setuid(uid) < 0)
+                _exit(1);
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            _exit(ec ? 1 : 0);
+        }
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+        if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
+        {
+            /// Fallback: try direct creation (works when root is not remapped).
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec)
+            {
+                std::cerr << "docker-init: couldn't create directory " << dir << ": " << ec.message() << "\n";
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// Non-root: we are already running as UID:GID, so create the directory directly.
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec)
+    {
+        std::cerr << "docker-init: couldn't create directory " << dir << ": " << ec.message() << "\n";
+        return false;
+    }
+    return true;
+}
+
+/// Write the user management XML to `/etc/datastore-server/users.d/default-user.xml`.
+/// Returns false if a user-requested setup (DATASTORE_USER/PASSWORD/ACCESS_MANAGEMENT)
+/// is invalid — caller should treat this as fatal.
+bool manageDatastoreUser(
+    const std::string & config_file,
+    const std::string & datastore_user,
+    const std::string & datastore_password,
+    const std::string & access_management,
+    bool skip_user_setup)
+{
+    if (skip_user_setup)
+    {
+        std::cerr << "docker-init: explicitly skip changing user 'default'\n";
+        return true;
+    }
+
+    const std::string users_d_dir = "/etc/datastore-server/users.d";
+    const std::string default_user_xml = users_d_dir + "/default-user.xml";
+
+    std::error_code ec;
+    fs::create_directories(users_d_dir, ec);
+
+    /// Detect whether the default user was customised via a mounted config file.
+    bool datastore_default_changed = false;
+    std::string users_xml_path = extractConfigValue(config_file, "user_directories.users_xml.path");
+    if (!users_xml_path.empty())
+    {
+        std::string abs_users_xml = (users_xml_path[0] == '/')
+            ? users_xml_path
+            : (fs::path(config_file).parent_path() / users_xml_path).string();
+
+        auto join = [](const std::vector<std::string> & v)
+        {
+            std::string s;
+            for (const auto & line : v)
+                s += line + "\n";
+            return s;
+        };
+
+        auto [c1, original] = captureCommand({
+            g_datastore_binary, "extract-from-config",
+            "--config-file", abs_users_xml,
+            "--key", "users.default", "--try",
+        });
+        auto [c2, processed] = captureCommand({
+            g_datastore_binary, "extract-from-config",
+            "--config-file", config_file,
+            "--users", "--key", "users.default", "--try",
+        });
+
+        if (c1 == 0 && c2 == 0 && join(original) != join(processed))
+            datastore_default_changed = true;
+    }
+
+    bool has_custom_user = !datastore_user.empty() && datastore_user != "default";
+    bool has_password = !datastore_password.empty();
+    bool has_access_mgmt = access_management != "0";
+
+    if (has_custom_user || has_password || has_access_mgmt)
+    {
+        if (access_management != "0" && access_management != "1")
+        {
+            std::cerr << "docker-init: error: DATASTORE_DEFAULT_ACCESS_MANAGEMENT must be '0' or '1', got '"
+                      << access_management << "'\n";
+            return false;
+        }
+
+        if (!isValidIdentifier(datastore_user))
+        {
+            std::cerr << "docker-init: error: DATASTORE_USER '" << datastore_user
+                      << "' contains characters not allowed in an XML element name; "
+                         "use only alphanumeric characters and underscores\n";
+            return false;
+        }
+
+        std::cerr << "docker-init: create new user '" << datastore_user << "' instead 'default'\n";
+
+        /// Escape CDATA end marker: ]]> → ]]]]><![CDATA[>
+        std::string escaped_password;
+        {
+            std::string_view src = datastore_password;
+            const std::string_view needle = "]]>";
+            const std::string_view replacement = "]]]]><![CDATA[>";
+            size_t pos = 0;
+            size_t found = 0;
+            while ((found = src.find(needle, pos)) != std::string_view::npos)
+            {
+                escaped_password.append(src, pos, found - pos);
+                escaped_password += replacement;
+                pos = found + needle.size();
+            }
+            escaped_password.append(src, pos, src.size() - pos);
+        }
+
+        {
+            std::ofstream f(default_user_xml);
+            f << "<datastore>\n"
+              << "  <!-- Docs: <https://docs.hanzo.ai/operations/settings/settings_users/> -->\n"
+              << "  <users>\n"
+              << "    <!-- Remove default user -->\n"
+              << "    <default remove=\"remove\">\n"
+              << "    </default>\n"
+              << "\n"
+              << "    <" << datastore_user << ">\n"
+              << "      <profile>default</profile>\n"
+              << "      <networks>\n"
+              << "        <ip>::/0</ip>\n"
+              << "      </networks>\n"
+              << "      <password><![CDATA[" << escaped_password << "]]></password>\n"
+              << "      <quota>default</quota>\n"
+              << "      <access_management>" << access_management << "</access_management>\n"
+              << "    </" << datastore_user << ">\n"
+              << "  </users>\n"
+              << "</datastore>\n";
+            if (!f.good())
+                std::cerr << "docker-init: error: failed to write " << default_user_xml << "\n";
+        }
+    }
+    else if (datastore_default_changed)
+    {
+        /// A mounted config already customised the user — leave it as-is.
+    }
+    else
+    {
+        std::cerr << "docker-init: neither DATASTORE_USER nor DATASTORE_PASSWORD is set, "
+                     "disabling network access for user 'default'\n";
+        {
+            std::ofstream f(default_user_xml);
+            f << "<datastore>\n"
+              << "  <!-- Docs: <https://docs.hanzo.ai/operations/settings/settings_users/> -->\n"
+              << "  <users>\n"
+              << "    <default>\n"
+              << "      <!-- User default is available only locally -->\n"
+              << "      <networks>\n"
+              << "        <ip>::1</ip>\n"
+              << "        <ip>127.0.0.1</ip>\n"
+              << "      </networks>\n"
+              << "    </default>\n"
+              << "  </users>\n"
+              << "</datastore>\n";
+            if (!f.good())
+                std::cerr << "docker-init: error: failed to write " << default_user_xml << "\n";
+        }
+    }
+    return true;
+}
+
+/// Returns false on first error (fail-fast, matches shell `set -e`).
+bool createDatastoreDatabase(
+    const std::vector<std::string> & client_base,
+    const std::string & datastore_db)
+{
+    if (datastore_db.empty())
+        return true;
+    if (!isValidIdentifier(datastore_db))
+    {
+        std::cerr << "docker-init: error: DATASTORE_DB '" << datastore_db
+                  << "' contains characters not safe for use in SQL; "
+                     "use only alphanumeric characters and underscores\n";
+        return false;
+    }
+    std::cerr << "docker-init: create database '" << datastore_db << "'\n";
+    std::vector<std::string> args = client_base;
+    args.insert(args.end(), {"-q", "CREATE DATABASE IF NOT EXISTS " + datastore_db});
+    if (runCommand(args) != 0)
+    {
+        std::cerr << "docker-init: error: failed to create database '" << datastore_db << "'\n";
+        return false;
+    }
+    return true;
+}
+
+/// Returns false on first script failure (fail-fast, matches shell `set -e`).
+bool runInitScripts(const std::vector<std::string> & client_base)
+{
+    std::error_code ec;
+    if (!fs::is_directory("/docker-entrypoint-initdb.d", ec))
+        return true;
+    std::vector<fs::path> init_files;
+    for (const auto & entry : fs::directory_iterator("/docker-entrypoint-initdb.d", ec))
+        init_files.push_back(entry.path());
+    std::sort(init_files.begin(), init_files.end());
+
+    for (const auto & path : init_files)
+    {
+        std::string filename = path.filename().string();
+
+        if (filename.ends_with(".sql") && !filename.ends_with(".sql.gz"))
+        {
+            std::cerr << "docker-init: running " << path << "\n";
+            std::vector<std::string> args = client_base;
+            args.emplace_back("--queries-file");
+            args.push_back(path.string());
+            if (runCommand(args) != 0)
+            {
+                std::cerr << "docker-init: error: init script " << path << " failed\n";
+                return false;
+            }
+        }
+        else if (filename.ends_with(".sql.gz"))
+        {
+            std::cerr << "docker-init: running " << path << " (decompressing)\n";
+            /// Decompress via datastore-local (auto-detects .gz) and pipe to datastore-client.
+            /// Escape single quotes in the path to prevent SQL injection via crafted filenames.
+            std::string escaped_path;
+            for (char c : path.string())
+            {
+                if (c == '\'')
+                    escaped_path += "''";
+                else
+                    escaped_path += c;
+            }
+            std::vector<std::string> decompress_args = {
+                g_datastore_binary, "local",
+                "--query",
+                "SELECT * FROM file('" + escaped_path + "', RawBLOB) FORMAT RawBLOB",
+            };
+            if (runPipeline(decompress_args, client_base) != 0)
+            {
+                std::cerr << "docker-init: error: init script " << path << " failed\n";
+                return false;
+            }
+        }
+        else if (filename.ends_with(".sh"))
+        {
+            std::cerr << "docker-init: WARNING: shell scripts cannot run in a distroless "
+                         "environment, skipping " << path << "\n";
+        }
+        else
+        {
+            std::cerr << "docker-init: ignoring " << path << "\n";
+        }
+    }
+    return true;
+}
+
+/// Start a temporary Datastore server, run init scripts, then stop it.
+bool initDatastoreDB(
+    const std::string & config_file,
+    const std::string & data_dir,
+    const std::string & datastore_user,
+    const std::string & datastore_password,
+    uid_t run_uid,
+    gid_t run_gid,
+    const std::vector<std::string> & extra_server_args,
+    bool always_run_initdb)
+{
+    /// Skip if data directory is already initialised and DATASTORE_ALWAYS_RUN_INITDB_SCRIPTS is unset.
+    bool database_exists = fs::is_directory(data_dir + "/data");
+    if (!always_run_initdb && database_exists)
+    {
+        std::cerr << "docker-init: Datastore data directory appears to contain a database; "
+                     "skipping initialization\n";
+        return true;
+    }
+
+    std::string datastore_db = getEnv("DATASTORE_DB");
+
+    /// Check whether /docker-entrypoint-initdb.d has any files.
+    std::error_code ec;
+    bool has_init_files = fs::is_directory("/docker-entrypoint-initdb.d", ec)
+        && fs::directory_iterator("/docker-entrypoint-initdb.d", ec) != fs::directory_iterator{};
+
+    if (!has_init_files && datastore_db.empty())
+        return true;
+
+    std::string native_port = extractConfigValue(config_file, "tcp_port");
+    if (native_port.empty())
+        native_port = "9000";
+
+    std::string run_as = std::to_string(run_uid) + ":" + std::to_string(run_gid);
+
+    /// Start a temporary server bound only to localhost.
+    /// The "--" separator is required: positional arguments after "--" override config.xml
+    /// properties (e.g. --listen_host=127.0.0.1), while options before "--" are parsed by
+    /// Poco and must be registered. Without "--", Poco rejects "--listen_host" as unknown.
+    std::vector<std::string> server_args = {
+        g_datastore_binary, "su", run_as, "datastore-server",
+        "--config-file=" + config_file,
+        "--", "--listen_host=127.0.0.1",
+    };
+    for (const auto & arg : extra_server_args)
+        server_args.push_back(arg);
+
+    if (g_shutdown_requested)
+        return true;
+
+    pid_t server_pid = fork();
+    if (server_pid < 0)
+    {
+        std::cerr << "docker-init: failed to fork temporary server\n";
+        return false;
+    }
+
+    if (server_pid == 0)
+    {
+        auto argv = buildArgv(server_args);
+        execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    /// Allow the signal handler to forward SIGTERM to the temp server.
+    g_init_server_pid = server_pid;
+
+    /// Poll until the server accepts connections.
+    /// This is a service-readiness wait, not a race condition workaround.
+    int tries = 1000;
+    {
+        std::string timeout_str = getEnv("DATASTORE_INIT_TIMEOUT", "1000");
+        try
+        {
+            tries = std::stoi(timeout_str);
+        }
+        catch (const std::exception &)
+        {
+            std::cerr << "docker-init: warning: invalid DATASTORE_INIT_TIMEOUT '"
+                      << timeout_str << "', using default 1000\n";
+        }
+    }
+    bool server_ready = false;
+
+    while (tries > 0 && !server_ready && !g_shutdown_requested)
+    {
+        pid_t check_pid = fork();
+        if (check_pid < 0)
+        {
+            /// fork failed — skip this iteration and retry.
+            --tries;
+            sleep(1); // NOLINT(concurrency-mt-unsafe)
+            continue;
+        }
+        if (check_pid == 0)
+        {
+            int devnull = open("/dev/null", O_WRONLY);
+            if (devnull >= 0)
+            {
+                dup2(devnull, STDOUT_FILENO);
+                dup2(devnull, STDERR_FILENO);
+                close(devnull);
+            }
+            /// Keep args in a named variable so the strings outlive argv.
+            std::vector<std::string> check_args = {
+                g_datastore_binary, "client",
+                "--host", "127.0.0.1",
+                "--port", native_port,
+                "-u", datastore_user,
+                "--password", datastore_password,
+                "--query", "SELECT 1",
+            };
+            auto argv = buildArgv(check_args);
+            execvp(argv[0], argv.data());
+            _exit(127);
+        }
+
+        int check_status = 0;
+        while (waitpid(check_pid, &check_status, 0) < 0 && errno == EINTR) {}
+        if (WIFEXITED(check_status) && WEXITSTATUS(check_status) == 0)
+        {
+            server_ready = true;
+        }
+        else
+        {
+            --tries;
+            sleep(1); // NOLINT(concurrency-mt-unsafe) -- Wait between health-check retries — not a race condition fix.
+        }
+    }
+
+    if (!server_ready)
+    {
+        if (g_shutdown_requested)
+            std::cerr << "docker-init: shutdown requested, stopping init server\n";
+        else
+            std::cerr << "docker-init: Datastore init process timed out\n";
+        kill(server_pid, SIGTERM);
+        while (waitpid(server_pid, nullptr, 0) < 0 && errno == EINTR) {}
+        g_init_server_pid = 0;
+        return false;
+    }
+
+    std::vector<std::string> client_base = {
+        g_datastore_binary, "client",
+        "--multiquery",
+        "--host", "127.0.0.1",
+        "--port", native_port,
+        "-u", datastore_user,
+        "--password", datastore_password,
+    };
+
+    const bool ok = createDatastoreDatabase(client_base, datastore_db)
+                 && runInitScripts(client_base);
+
+    /// Always stop the temporary server regardless of init result.
+    kill(server_pid, SIGTERM);
+    int server_status = 0;
+    while (waitpid(server_pid, &server_status, 0) < 0 && errno == EINTR) {}
+    g_init_server_pid = 0;
+    if (!WIFEXITED(server_status) || WEXITSTATUS(server_status) != 0)
+        std::cerr << "docker-init: warning: init server did not exit cleanly\n";
+    return ok;
+}
+
+} // anonymous namespace
+
+int mainEntryDatastoreDockerInit(int argc, char ** argv);
+int mainEntryDatastoreDockerInit(int argc, char ** argv)
+{
+    g_datastore_binary = (argc > 0 && argv[0][0] != '\0') ? argv[0] : "datastore";
+
+    bool keeper_mode = false;
+    bool show_help = false;
+    bool separator_seen = false;
+    std::vector<std::string> extra_args;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        std::string_view arg = argv[i];
+
+        if (!separator_seen && (arg == "--help" || arg == "-h"))
+        {
+            show_help = true;
+            break;
+        }
+        else if (!separator_seen && arg == "--keeper")
+            keeper_mode = true;
+        else if (!separator_seen && arg == "--")
+            separator_seen = true;
+        else
+            extra_args.emplace_back(arg);
+    }
+
+    if (show_help)
+    {
+        std::cout
+            << "Usage: datastore docker-init [--keeper] [-- <extra-args>...]\n"
+               "Docker entrypoint for distroless Datastore images.\n"
+               "\nOptions:\n"
+               "  --keeper   Start Datastore Keeper instead of server\n"
+               "  --help     Show this help message\n"
+               "\nEnvironment variables (server mode):\n"
+               "  DATASTORE_CONFIG                   Path to config file "
+               "(default: /etc/datastore-server/config.xml)\n"
+               "  DATASTORE_RUN_AS_ROOT              Run as root (0/1)\n"
+               "  DATASTORE_DO_NOT_CHOWN             Skip chown operations (0/1)\n"
+               "  DATASTORE_UID                      Override UID to run as\n"
+               "  DATASTORE_GID                      Override GID to run as\n"
+               "  DATASTORE_USER                     Default user name (default: default)\n"
+               "  DATASTORE_PASSWORD                 Default user password\n"
+               "  DATASTORE_PASSWORD_FILE            File containing password\n"
+               "  DATASTORE_DB                       Database to create on init\n"
+               "  DATASTORE_DEFAULT_ACCESS_MANAGEMENT  Enable access management (0/1)\n"
+               "  DATASTORE_SKIP_USER_SETUP          Skip user setup (0/1)\n"
+               "  DATASTORE_ALWAYS_RUN_INITDB_SCRIPTS  Always run init scripts\n"
+               "  DATASTORE_INIT_TIMEOUT             Max retries for server readiness (default: 1000)\n"
+               "  DATASTORE_WATCHDOG_ENABLE          Enable watchdog (default: 0)\n"
+               "\nEnvironment variables (keeper mode):\n"
+               "  KEEPER_CONFIG                       Path to keeper config file "
+               "(default: the first existing of /etc/datastore-keeper/keeper_config.{xml,yaml,yml})\n"
+               "  DATASTORE_DATA_DIR                 Data directory (default: /var/lib/datastore)\n"
+               "  LOG_DIR                             Log directory (default: /var/log/datastore-keeper)\n";
+        return 0;
+    }
+
+    /// --- Passthrough mode ---
+    /// If the first extra argument does not start with '--', treat it as a command to exec
+    /// directly without server startup. This mirrors entrypoint.sh:
+    ///   if [[ "$1" == "--"* ]]; then start server; fi; exec "$@"
+    ///
+    /// For recognized Datastore subcommand names (client, local, etc.) resolve the path
+    /// via bin_dir so that multi-tool dispatch (by argv[0] basename) works correctly.
+    /// For everything else (echo, date, bash, ...) let PATH resolution handle it.
+    if (!extra_args.empty() && !extra_args[0].starts_with("--"))
+    {
+        static constexpr std::array datastore_tools = {
+            "datastore-client",
+            "datastore-local",
+            "datastore-keeper-client",
+            "datastore-benchmark",
+            "datastore-format",
+            "datastore-compressor",
+            "datastore-obfuscator",
+            "datastore-extract-from-config",
+            "datastore-disks",
+            "client",
+            "local",
+            "keeper-client",
+            "benchmark",
+            "format",
+            "compressor",
+            "obfuscator",
+            "extract-from-config",
+            "disks",
+        };
+
+        std::string cmd = extra_args[0];
+        if (std::find(datastore_tools.begin(), datastore_tools.end(), extra_args[0]) != datastore_tools.end())
+        {
+            /// Build the full path to the symlink (e.g. /usr/bin/datastore-client).
+            /// The symlink points to the datastore binary; dispatching is done by argv[0].
+            /// Short names like "client" must be resolved to "datastore-client" since the
+            /// distroless image only has "datastore-*" symlinks (not bare "client", "local", etc.).
+            fs::path bin_dir = fs::path(g_datastore_binary).parent_path();
+            std::string link_name = extra_args[0];
+            if (!link_name.starts_with("datastore-"))
+                link_name = "datastore-" + link_name;
+            cmd = (bin_dir / link_name).string();
+        }
+
+        std::vector<std::string> exec_cmd = {cmd};
+        for (std::size_t i = 1; i < extra_args.size(); ++i)
+            exec_cmd.push_back(extra_args[i]);
+
+        auto exec_argv = buildArgv(exec_cmd);
+        execvp(exec_argv[0], exec_argv.data());
+        std::cerr << "docker-init: failed to exec '" << extra_args[0] << "': " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+        return 1;
+    }
+
+    /// --- Resolve identity ---
+    uid_t current_uid = getuid();
+    uid_t run_uid = 0;
+    gid_t run_gid = 0;
+    bool do_chown = true;
+
+    if (getEnv("DATASTORE_RUN_AS_ROOT") == "1" || getEnv("DATASTORE_DO_NOT_CHOWN") == "1")
+        do_chown = false;
+
+    if (current_uid == 0)
+    {
+        if (getEnv("DATASTORE_RUN_AS_ROOT") == "1")
+        {
+            run_uid = 0;
+            run_gid = 0;
+        }
+        else
+        {
+            /// Default to the `datastore` system user if it exists, otherwise fall back to UID 101.
+            uid_t default_uid = 101;
+            gid_t default_gid = 101;
+            const passwd * pw = getpwnam("datastore"); // NOLINT(concurrency-mt-unsafe)
+            if (pw)
+            {
+                default_uid = pw->pw_uid;
+                default_gid = pw->pw_gid;
+            }
+
+            std::string uid_str = getEnv("DATASTORE_UID");
+            std::string gid_str = getEnv("DATASTORE_GID");
+            run_uid = default_uid;
+            run_gid = default_gid;
+            try
+            {
+                if (!uid_str.empty())
+                    run_uid = static_cast<uid_t>(std::stoul(uid_str));
+                if (!gid_str.empty())
+                    run_gid = static_cast<gid_t>(std::stoul(gid_str));
+            }
+            catch (const std::exception &)
+            {
+                std::cerr << "docker-init: warning: invalid DATASTORE_UID/GID values, "
+                             "using defaults\n";
+            }
+        }
+    }
+    else
+    {
+        /// Non-root: cannot chown, run as current user.
+        run_uid = current_uid;
+        run_gid = getgid();
+        do_chown = false;
+    }
+
+    std::string run_as = std::to_string(run_uid) + ":" + std::to_string(run_gid);
+
+    /// --- Keeper mode ---
+    if (keeper_mode)
+    {
+        /// A path set explicitly with `KEEPER_CONFIG` is used as is. Otherwise, the configuration file can be
+        /// written in any of the supported formats, the same as the default one looked up by `datastore-keeper`.
+        std::string keeper_config = getEnv("KEEPER_CONFIG");
+        if (keeper_config.empty())
+        {
+            keeper_config = "/etc/datastore-keeper/keeper_config.xml";
+            for (const char * extension : {".xml", ".yaml", ".yml"})
+            {
+                std::string candidate = std::string("/etc/datastore-keeper/keeper_config") + extension;
+                std::error_code exists_ec;
+                if (fs::exists(candidate, exists_ec))
+                {
+                    keeper_config = candidate;
+                    break;
+                }
+            }
+        }
+        std::string data_dir = getEnv("DATASTORE_DATA_DIR", "/var/lib/datastore");
+        std::string log_dir = getEnv("LOG_DIR", "/var/log/datastore-keeper");
+
+        for (const auto & dir : {data_dir, log_dir,
+                                  data_dir + "/coordination",
+                                  data_dir + "/coordination/log",
+                                  data_dir + "/coordination/snapshots"})
+        {
+            if (!createDirectoryAndChown(dir, run_uid, run_gid, do_chown))
+                return 1;
+        }
+
+        /// Default to disabled so Ctrl+C works in Docker. Don't override if already set.
+        setenv("DATASTORE_WATCHDOG_ENABLE", "0", 0); // NOLINT(concurrency-mt-unsafe)
+
+        chdir(data_dir.c_str()); // NOLINT(bugprone-unused-return-value)
+
+        std::vector<std::string> exec_args = {
+            g_datastore_binary, "su", run_as, "datastore-keeper",
+        };
+
+        std::error_code ec;
+        if (!keeper_config.empty() && fs::exists(keeper_config, ec))
+            exec_args.push_back("--config-file=" + keeper_config);
+
+        for (const auto & arg : extra_args)
+            exec_args.push_back(arg);
+
+        auto exec_argv = buildArgv(exec_args);
+        execvp(exec_argv[0], exec_argv.data());
+        std::cerr << "docker-init: failed to exec datastore keeper: " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+        return 1;
+    }
+
+    /// --- Server mode ---
+    std::string config_file = getEnv("DATASTORE_CONFIG", "/etc/datastore-server/config.xml");
+
+    /// First of all: everything started below inherits the limits, including the temporary server of the initialization.
+    /// `max_open_files` can be set in the configuration file or in the arguments of the server, as `--max_open_files=N`
+    /// or `--max_open_files N` with any number of leading dashes.
+    bool has_max_open_files = std::any_of(extra_args.begin(), extra_args.end(), [](const std::string & arg)
+    {
+        std::string_view key(arg);
+        if (!key.starts_with('-'))
+            return false;
+        key.remove_prefix(std::min(key.find_first_not_of('-'), key.size()));
+        return key == "max_open_files" || key.starts_with("max_open_files=");
+    });
+    if (!has_max_open_files)
+        has_max_open_files = !extractConfigValue(config_file, "max_open_files").empty();
+    raiseResourceLimits(has_max_open_files);
+
+    /// Extract all relevant paths from the config.
+    std::string data_dir = extractConfigValue(config_file, "path");
+    std::string tmp_dir = extractConfigValue(config_file, "tmp_path");
+    std::string user_files_path = extractConfigValue(config_file, "user_files_path");
+    std::string format_schema_path = extractConfigValue(config_file, "format_schema_path");
+
+    std::string log_dir;
+    std::string log_path = extractConfigValue(config_file, "logger.log");
+    if (!log_path.empty())
+        log_dir = fs::path(log_path).parent_path().string();
+
+    std::string error_log_dir;
+    std::string error_log_path = extractConfigValue(config_file, "logger.errorlog");
+    if (!error_log_path.empty())
+        error_log_dir = fs::path(error_log_path).parent_path().string();
+
+    auto disk_paths = extractConfigValues(config_file, "storage_configuration.disks.*.path");
+    auto disk_metadata_paths = extractConfigValues(config_file, "storage_configuration.disks.*.metadata_path");
+
+    /// Create and chown data directory first, then cd into it.
+    if (!data_dir.empty() && !createDirectoryAndChown(data_dir, run_uid, run_gid, do_chown))
+        return 1;
+
+    chdir(data_dir.empty() ? "/" : data_dir.c_str()); // NOLINT(bugprone-unused-return-value)
+
+    for (const auto & dir : {error_log_dir, log_dir, tmp_dir, user_files_path, format_schema_path})
+    {
+        if (!dir.empty() && !createDirectoryAndChown(dir, run_uid, run_gid, do_chown))
+            return 1;
+    }
+    for (const auto & dir : disk_paths)
+        if (!createDirectoryAndChown(dir, run_uid, run_gid, do_chown))
+            return 1;
+    for (const auto & dir : disk_metadata_paths)
+        if (!createDirectoryAndChown(dir, run_uid, run_gid, do_chown))
+            return 1;
+
+    /// Resolve password (from env or file).
+    std::string datastore_user = getEnv("DATASTORE_USER", "default");
+    std::string datastore_password = getEnv("DATASTORE_PASSWORD");
+    std::string password_file = getEnv("DATASTORE_PASSWORD_FILE");
+    if (!password_file.empty())
+    {
+        std::ifstream pf(password_file);
+        if (pf.is_open())
+            std::getline(pf, datastore_password);
+        else
+            std::cerr << "docker-init: warning: cannot read DATASTORE_PASSWORD_FILE '"
+                      << password_file << "': " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+    }
+
+    std::string access_management = getEnv("DATASTORE_DEFAULT_ACCESS_MANAGEMENT", "0");
+    bool skip_user_setup = (getEnv("DATASTORE_SKIP_USER_SETUP") == "1");
+
+    if (!manageDatastoreUser(config_file, datastore_user, datastore_password, access_management, skip_user_setup))
+        return 1;
+
+    /// Install signal handlers so `docker stop` during init triggers graceful shutdown.
+    /// As PID 1, signals without a handler are silently dropped by the kernel.
+    {
+        struct sigaction sa{};
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdisabled-macro-expansion"
+        sa.sa_handler = shutdownHandler;
+#pragma clang diagnostic pop
+        sigemptyset(&sa.sa_mask);
+        sa.sa_flags = SA_RESTART;
+        sigaction(SIGTERM, &sa, nullptr);
+        sigaction(SIGINT, &sa, nullptr);
+    }
+
+    bool always_run_initdb = !getEnv("DATASTORE_ALWAYS_RUN_INITDB_SCRIPTS").empty();
+    if (!initDatastoreDB(config_file, data_dir, datastore_user, datastore_password,
+                          run_uid, run_gid, extra_args, always_run_initdb))
+        return 1;
+
+    if (g_shutdown_requested)
+    {
+        std::cerr << "docker-init: shutdown requested during initialization, exiting\n";
+        return 1;
+    }
+
+    /// Reset signal handlers before exec — the server handles its own signals.
+    signal(SIGTERM, SIG_DFL); // NOLINT(cert-err33-c)
+    signal(SIGINT, SIG_DFL); // NOLINT(cert-err33-c)
+
+    /// Set watchdog env — default to disabled so Ctrl+C works in Docker.
+    if (std::getenv("DATASTORE_WATCHDOG_ENABLE") == nullptr) // NOLINT(concurrency-mt-unsafe)
+        setenv("DATASTORE_WATCHDOG_ENABLE", "0", 0); // NOLINT(concurrency-mt-unsafe)
+
+    /// Replace this process with datastore-server via `datastore su`.
+    std::vector<std::string> exec_args = {
+        g_datastore_binary, "su", run_as, "datastore-server",
+        "--config-file=" + config_file,
+    };
+    for (const auto & arg : extra_args)
+        exec_args.push_back(arg);
+
+    auto exec_argv = buildArgv(exec_args);
+    execvp(exec_argv[0], exec_argv.data());
+    std::cerr << "docker-init: failed to exec datastore server: " << strerror(errno) << "\n"; // NOLINT(concurrency-mt-unsafe)
+    return 1;
+}

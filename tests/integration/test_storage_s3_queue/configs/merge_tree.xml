@@ -1,0 +1,5 @@
+<datastore>
+    <merge_tree>
+        <parts_to_throw_insert>3</parts_to_throw_insert>
+    </merge_tree>
+</datastore>

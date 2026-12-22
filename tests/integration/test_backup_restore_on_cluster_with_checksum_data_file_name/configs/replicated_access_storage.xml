@@ -1,0 +1,10 @@
+<datastore>
+    <user_directories replace="replace">
+        <replicated>
+            <zookeeper_path>/clickhouse/access</zookeeper_path>
+        </replicated>
+        <users_xml>
+            <path>users.xml</path>
+        </users_xml>
+    </user_directories>
+</datastore>

@@ -772,8 +772,8 @@ func (c *QuasarZAPClient) ReadLinearizable(ctx context.Context, req WireKeeperRe
 
 // UpsertNodes writes a batch of persistent znodes in a single atomic OP_MULTI
 // (14) transaction (1 zapdb-3 Quasar commit per batch instead of 1 per znode).
-// Uses opCreate (1) so existing nodes trigger ZNODEEXISTS and fall back cleanly
-// to per-item Create + Set (guaranteeing updated data overwrites stale pre-seed).
+// If any node already exists and needs a data update, falls back cleanly to
+// per-item CreateIfNotExists + Set.
 func (c *QuasarZAPClient) UpsertNodes(ctx context.Context, nodes []ZNodeExport, includeCert bool) (int, error) {
 	if len(nodes) == 0 {
 		return 0, nil
@@ -781,7 +781,7 @@ func (c *QuasarZAPClient) UpsertNodes(ctx context.Context, nodes []ZNodeExport, 
 	subs := make([]WireKeeperReq, 0, len(nodes))
 	for _, n := range nodes {
 		subs = append(subs, WireKeeperReq{
-			Op:   opCreate,
+			Op:   opCreateIfNotEx,
 			Path: n.Path,
 			Data: base64.StdEncoding.EncodeToString(n.Data),
 		})
@@ -808,13 +808,13 @@ func (c *QuasarZAPClient) UpsertNodes(ctx context.Context, nodes []ZNodeExport, 
 		}
 	}
 
-	// Fallback: per-item Create / Set for partial-existing updates (overwrites changed data).
+	// Fallback: per-item CreateIfNotExists / Set for partial-existing updates.
 	payloads := make([][]byte, 0, len(nodes))
 	for _, n := range nodes {
 		m := WireMutation{
 			Kind: 1,
 			Request: &WireKeeperReq{
-				Op:   opCreate,
+				Op:   opCreateIfNotEx,
 				Path: n.Path,
 				Data: base64.StdEncoding.EncodeToString(n.Data),
 			},
@@ -877,49 +877,6 @@ func (c *QuasarZAPClient) UpsertNodes(ctx context.Context, nodes []ZNodeExport, 
 		}
 	}
 	return len(nodes), nil
-}
-
-// DeleteNodes removes a batch of leaf znodes (same depth, deepest-first) via OP_REMOVE.
-func (c *QuasarZAPClient) DeleteNodes(ctx context.Context, paths []string, includeCert bool) (int, error) {
-	if len(paths) == 0 {
-		return 0, nil
-	}
-	payloads := make([][]byte, 0, len(paths))
-	for _, p := range paths {
-		m := WireMutation{
-			Kind: 1,
-			Request: &WireKeeperReq{
-				Op:      opRemove,
-				Path:    p,
-				Version: -1,
-			},
-		}
-		b, err := json.Marshal(m)
-		if err != nil {
-			return 0, err
-		}
-		payloads = append(payloads, b)
-	}
-	resp, err := c.ApplyBatch(ctx, includeCert, payloads)
-	if err != nil {
-		return 0, err
-	}
-	if len(resp.Results) != len(paths) {
-		return 0, fmt.Errorf("DeleteNodes result count mismatch: got %d want %d", len(resp.Results), len(paths))
-	}
-	for i, r := range resp.Results {
-		if r.Err != "" {
-			return 0, fmt.Errorf("delete %s error: %s", paths[i], r.Err)
-		}
-		var kr WireKeeperResp
-		if err := json.Unmarshal(r.Data, &kr); err != nil {
-			return 0, fmt.Errorf("decode delete %s resp: %w", paths[i], err)
-		}
-		if kr.Err != zkErrOK && kr.Err != zkErrNoNode {
-			return 0, fmt.Errorf("delete %s failed with zk err %d", paths[i], kr.Err)
-		}
-	}
-	return len(paths), nil
 }
 
 // RemoveRecursive removes prefix and all descendants via OP_REMOVE_RECURSIVE (503).

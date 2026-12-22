@@ -1,0 +1,2 @@
+datastore_add_executable(corrector_utf8 corrector_utf8.cpp)
+target_link_libraries(corrector_utf8 PRIVATE datastore_common_io datastore_common_config)

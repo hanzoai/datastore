@@ -1,0 +1,25 @@
+<datastore>
+    <!--
+      Native Quasar HA configuration for Hanzo Datastore unified via hanzod
+      and supervised by hanzo-datastore-ha (cmd/datastoreha):
+        Quasar domain:       quasarha.DomainDataDatastore
+        Lease key:           /hanzo/ha/datastore/writer
+        Service descriptor:  /hanzo/ha/services/datastore
+        Replication gate:    system.replicas max(absolute_delay) <= DATASTORE_HA_MAX_LAG_SECONDS
+        Monotonic fence:     system_ha.hanzo_ha_fence (ReplacingMergeTree(epoch), rejects stale epochs)
+        Writer fencing:      fail-closed readonly=1 on demotion/quorum loss
+        Strict PQ ZAP:       :9996 (TLS 1.3 + X25519MLKEM768, fail-closed write gate -> 127.0.0.1:9999)
+        Health/role API:     :8008 (/primary, /replica, /healthz)
+        Ingress endpoints:   :8125 (HTTP writer), :9015 (native TCP writer), :8126 (HTTP RO pool); Base listener uses :8097
+      Auto-election policy:
+        Standalone mode (without supervisor) keeps HANZO_HA_DATASTORE_AUTO_ELECT=false.
+        Running under hanzo-datastore-ha enables HANZO_HA_DATASTORE_AUTO_ELECT=true safely
+        because replication-lag gating, monotonic hanzo_ha_fence, and fail-closed writer
+        fencing are actively enforced.
+    -->
+    <distributed_ddl>
+        <path>/datastore/task_queue/ddl</path>
+    </distributed_ddl>
+    <default_replica_path>/datastore/tables/{uuid}/{shard}</default_replica_path>
+    <default_replica_name>{replica}</default_replica_name>
+</datastore>

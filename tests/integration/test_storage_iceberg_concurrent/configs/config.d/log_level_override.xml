@@ -1,0 +1,5 @@
+<datastore>
+    <logger>
+        <level>trace</level>
+    </logger>
+</datastore>

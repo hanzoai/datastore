@@ -1,0 +1,92 @@
+services:
+  datastore:
+    image: ghcr.io/hanzoai/datastore:latest
+    container_name: datastore
+    ports:
+      - "8123:8123"  # HTTP interface
+      - "9000:9000"  # Native TCP
+      - "9009:9009"  # Interserver
+    volumes:
+      - datastore-data:/var/lib/datastore
+      - datastore-logs:/var/log/datastore-server
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - ./config.xml:/etc/datastore-server/config.d/hanzo.xml:ro
+      - ./ha-quasar.xml:/etc/datastore-server/config.d/ha-quasar.xml:ro
+    environment:
+      DATASTORE_DB: hanzo
+      DATASTORE_USER: hanzo
+      DATASTORE_PASSWORD: ${DATASTORE_PASSWORD:-hanzo_dev}
+      DATASTORE_DEFAULT_ACCESS_MANAGEMENT: 1
+      HANZO_HA_ENABLED: "1"
+      HANZO_HA_BACKEND: quasar
+      # Standalone default stays false; enable HANZO_HA_DATASTORE_AUTO_ELECT=true
+      # only when supervised by hanzo-datastore-ha (replication-lag gate + monotonic
+      # hanzo_ha_fence + fail-closed writer fencing + strict PQ ZAP on :9996).
+      HANZO_HA_DATASTORE_AUTO_ELECT: "false"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  # Unified Quasar HA supervisor + strict Post-Quantum ZAP gateway (:9996).
+  # Start with: docker compose --profile ha up -d
+  datastore-ha:
+    image: ghcr.io/hanzoai/datastore:latest
+    container_name: datastore-ha
+    profiles: ["ha"]
+    entrypoint: ["/usr/local/bin/datastoreha.sh"]
+    ports:
+      - "8008:8008"  # HA health/role (/primary, /replica, /healthz)
+      - "9996:9996"  # Strict PQ ZAP gateway (TLS 1.3 + X25519MLKEM768)
+    volumes:
+      - ./datastoreha.sh:/usr/local/bin/datastoreha.sh:ro
+    environment:
+      DATASTORE_NODE_ID: ${DATASTORE_NODE_ID:-datastore-1}
+      DATASTORE_ADVERTISE_ADDR: ${DATASTORE_ADVERTISE_ADDR:-datastore:9000}
+      DATASTORE_HTTP_ADDR: http://datastore:8123
+      DATASTORE_USER: hanzo
+      DATASTORE_PASSWORD: ${DATASTORE_PASSWORD:-hanzo_dev}
+      HANZO_HA_ENDPOINTS: ${HANZO_HA_ENDPOINTS:-127.0.0.1:2379}
+      HANZO_HA_LEASE_KEY: /hanzo/ha/datastore/writer
+      HANZO_HA_DATASTORE_AUTO_ELECT: "true"
+      DATASTORE_HA_MAX_LAG_SECONDS: ${DATASTORE_HA_MAX_LAG_SECONDS:-5}
+      DATASTORE_HA_FENCE_DB: ${DATASTORE_HA_FENCE_DB:-system_ha}
+      DATASTORE_HA_HEALTH_ADDR: ":8008"
+      DATASTORE_ZAP_PQ_LISTEN: ":9996"
+      DATASTORE_ZAP_BACKEND_ADDR: datastore:9999
+      DATASTORE_ZAP_FENCE_WRITES: "true"
+      DATASTORE_ZAP_TLS_CERT: ${DATASTORE_ZAP_TLS_CERT:-/etc/datastore-ha/tls/server.crt}
+      DATASTORE_ZAP_TLS_KEY: ${DATASTORE_ZAP_TLS_KEY:-/etc/datastore-ha/tls/server.key}
+    depends_on:
+      - datastore
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: hanzo-grafana
+    ports:
+      - "3030:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      HANZO_DATASTORE_DATASOURCE_URL: http://datastore:8123
+    depends_on:
+      - datastore
+    restart: unless-stopped
+
+volumes:
+  datastore-data:
+  datastore-logs:
+  grafana-data:
+
+networks:
+  default:
+    name: datastore

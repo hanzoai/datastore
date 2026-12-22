@@ -1,0 +1,5 @@
+<datastore>
+    <macros>
+        <autocluster>test_auto_cluster</autocluster>
+    </macros>
+</datastore>

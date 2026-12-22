@@ -1,0 +1,6 @@
+<datastore>
+    <macros>
+        <shard>shard_o</shard>
+        <replica>replica_o</replica>
+    </macros>
+</datastore>

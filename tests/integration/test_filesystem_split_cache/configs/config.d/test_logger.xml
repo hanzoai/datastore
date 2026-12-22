@@ -1,0 +1,6 @@
+<datastore>
+    <logger>
+        <level>test</level>
+        <rotateOnOpen>false</rotateOnOpen>
+    </logger>
+</datastore>
