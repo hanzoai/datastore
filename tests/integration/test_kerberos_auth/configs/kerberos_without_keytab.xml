@@ -1,5 +1,0 @@
-<datastore>
-    <kerberos>
-        <realm>TEST.CLICKHOUSE.TECH</realm>
-    </kerberos>
-</datastore>

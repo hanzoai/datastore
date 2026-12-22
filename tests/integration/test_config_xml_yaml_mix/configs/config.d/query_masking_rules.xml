@@ -1,9 +1,0 @@
-<!-- Config for test server -->
-<datastore>
-    <query_masking_rules>
-        <rule>
-            <regexp>TOPSECRET.TOPSECRET</regexp>
-            <replace>[hidden]</replace>
-        </rule>
-    </query_masking_rules>
-</datastore>
