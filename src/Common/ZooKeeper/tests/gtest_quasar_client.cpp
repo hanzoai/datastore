@@ -2,6 +2,7 @@
 
 #include <Common/Crypto/PurePQTLS.h>
 #include <Common/Exception.h>
+#include <Common/ZooKeeper/KeeperException.h>
 #include <Common/ZooKeeper/QuasarClient.h>
 #include <Common/ZooKeeper/QuasarWire.h>
 #include <Common/ZooKeeper/ZooKeeperArgs.h>
@@ -904,6 +905,202 @@ TEST(QuasarClient, FailClosedRejectsClassicalP256Server)
     srv.join();
     ::close(lfd);
     SSL_CTX_free(raw_p256_ctx);
+}
+
+TEST(QuasarClient, MultiErrorPathsPopulateResponsesToRequestSize)
+{
+    auto pki = DB::generateEphemeralPurePQPKI("localhost", "datastore-quasar-multi-err");
+
+    std::vector<ValidatorKeys> vals;
+    vals.push_back(makeMLDSA65Validator("quasar-0"));
+    std::map<String, std::vector<uint8_t>> val_pubkeys;
+    for (const auto & v : vals)
+        val_pubkeys[v.node_id] = v.raw_pub;
+
+    DB::PurePQTLSConfig srv_tls;
+    srv_tls.enabled = true;
+    srv_tls.pure_pq = true;
+    srv_tls.require_client_cert = true;
+    srv_tls.cert_pem = pki.server_cert_pem;
+    srv_tls.key_pem = pki.server_key_pem;
+    srv_tls.ca_pem = pki.ca_cert_pem;
+
+    MockQuasarZAPServer server(srv_tls, std::move(vals));
+
+    zkutil::ZooKeeperArgs args;
+    args.protocol = "zap+pq";
+    args.implementation = "quasar_zap";
+    args.connection_timeout_ms = 5000;
+    args.operation_timeout_ms = 5000;
+    args.quasar_zap.tls.enabled = true;
+    args.quasar_zap.tls.pure_pq = true;
+    args.quasar_zap.tls.require_client_cert = true;
+    args.quasar_zap.tls.cert_pem = pki.client_cert_pem;
+    args.quasar_zap.tls.key_pem = pki.client_key_pem;
+    args.quasar_zap.tls.ca_pem = pki.ca_cert_pem;
+    args.quasar_zap.tls.server_name = "localhost";
+    args.quasar_zap.include_cert = true;
+    args.quasar_zap.verify_cert = true;
+    args.quasar_zap.verify_state_hash = true;
+    args.quasar_zap.quorum_threshold = 1;
+    args.quasar_zap.validator_mldsa_pubkeys = val_pubkeys;
+
+    zkutil::ShuffleHosts hosts;
+    zkutil::ShuffleHost h;
+    h.host = "127.0.0.1:" + std::to_string(server.getPort());
+    h.original_index = 0;
+    hosts.push_back(h);
+
+    QuasarClient client(hosts, args);
+
+    /// 1. Null sub-request early error path must still populate responses to requests.size().
+    {
+        Requests bad_ops;
+        auto c1 = std::make_shared<CreateRequest>();
+        c1->path = "/bad1";
+        bad_ops.push_back(c1);
+        bad_ops.push_back(nullptr);
+        bad_ops.push_back(c1);
+
+        std::promise<MultiResponse> p;
+        client.multi(bad_ops, [&](const MultiResponse & r) { p.set_value(r); });
+        auto mres = p.get_future().get();
+        EXPECT_EQ(mres.error, Error::ZBADARGUMENTS);
+        ASSERT_EQ(mres.responses.size(), bad_ops.size());
+        for (const auto & sub : mres.responses)
+        {
+            ASSERT_NE(sub, nullptr);
+            EXPECT_EQ(sub->error, Error::ZBADARGUMENTS);
+        }
+    }
+
+    /// 2. In-flight write multi failed by finalize() must populate responses to requests.size().
+    {
+        server.setDelayNextApplyMs(400);
+        Requests ops;
+        auto c1 = std::make_shared<CreateRequest>();
+        c1->path = "/inflight1";
+        auto chk = std::make_shared<CheckRequest>();
+        chk->path = "/";
+        chk->version = -1;
+        ops.push_back(c1);
+        ops.push_back(chk);
+
+        std::promise<MultiResponse> p;
+        client.multi(ops, [&](const MultiResponse & r) { p.set_value(r); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        client.finalize("disconnect mid-multi");
+
+        auto mres = p.get_future().get();
+        EXPECT_NE(mres.error, Error::ZOK);
+        ASSERT_EQ(mres.responses.size(), ops.size());
+        for (const auto & sub : mres.responses)
+        {
+            ASSERT_NE(sub, nullptr);
+            EXPECT_EQ(sub->error, mres.error);
+        }
+    }
+
+    /// 3. Write and read multi on an already-expired session must populate responses to requests.size().
+    {
+        Requests write_ops;
+        auto c1 = std::make_shared<CreateRequest>();
+        c1->path = "/expired1";
+        auto chk = std::make_shared<CheckRequest>();
+        chk->path = "/";
+        write_ops.push_back(c1);
+        write_ops.push_back(chk);
+
+        std::promise<MultiResponse> wp;
+        client.multi(write_ops, [&](const MultiResponse & r) { wp.set_value(r); });
+        auto wres = wp.get_future().get();
+        EXPECT_EQ(wres.error, Error::ZSESSIONEXPIRED);
+        ASSERT_EQ(wres.responses.size(), write_ops.size());
+        for (const auto & sub : wres.responses)
+        {
+            ASSERT_NE(sub, nullptr);
+            EXPECT_EQ(sub->error, Error::ZSESSIONEXPIRED);
+        }
+
+        Requests read_ops;
+        auto g1 = std::make_shared<GetRequest>();
+        g1->path = "/";
+        auto e1 = std::make_shared<ExistsRequest>();
+        e1->path = "/";
+        read_ops.push_back(g1);
+        read_ops.push_back(e1);
+
+        std::promise<MultiResponse> rp;
+        client.multi(read_ops, [&](const MultiResponse & r) { rp.set_value(r); });
+        auto rres = rp.get_future().get();
+        EXPECT_EQ(rres.error, Error::ZSESSIONEXPIRED);
+        ASSERT_EQ(rres.responses.size(), read_ops.size());
+        for (const auto & sub : rres.responses)
+        {
+            ASSERT_NE(sub, nullptr);
+            EXPECT_EQ(sub->error, Error::ZSESSIONEXPIRED);
+        }
+    }
+}
+
+TEST(QuasarClient, BootstrapSessionTimeoutDoesNotUseAfterReturn)
+{
+    auto pki = DB::generateEphemeralPurePQPKI("localhost", "datastore-quasar-timeout");
+
+    std::vector<ValidatorKeys> vals;
+    vals.push_back(makeMLDSA65Validator("quasar-0"));
+    std::map<String, std::vector<uint8_t>> val_pubkeys;
+    for (const auto & v : vals)
+        val_pubkeys[v.node_id] = v.raw_pub;
+
+    DB::PurePQTLSConfig srv_tls;
+    srv_tls.enabled = true;
+    srv_tls.pure_pq = true;
+    srv_tls.require_client_cert = true;
+    srv_tls.cert_pem = pki.server_cert_pem;
+    srv_tls.key_pem = pki.server_key_pem;
+    srv_tls.ca_pem = pki.ca_cert_pem;
+
+    MockQuasarZAPServer server(srv_tls, std::move(vals));
+    server.setDelayNextApplyMs(500);
+
+    zkutil::ZooKeeperArgs args;
+    args.protocol = "zap+pq";
+    args.implementation = "quasar_zap";
+    args.connection_timeout_ms = 120;
+    args.operation_timeout_ms = 500;
+    args.quasar_zap.tls.enabled = true;
+    args.quasar_zap.tls.pure_pq = true;
+    args.quasar_zap.tls.require_client_cert = true;
+    args.quasar_zap.tls.cert_pem = pki.client_cert_pem;
+    args.quasar_zap.tls.key_pem = pki.client_key_pem;
+    args.quasar_zap.tls.ca_pem = pki.ca_cert_pem;
+    args.quasar_zap.tls.server_name = "localhost";
+    args.quasar_zap.include_cert = true;
+    args.quasar_zap.verify_cert = true;
+    args.quasar_zap.verify_state_hash = true;
+    args.quasar_zap.quorum_threshold = 1;
+    args.quasar_zap.validator_mldsa_pubkeys = val_pubkeys;
+
+    zkutil::ShuffleHosts hosts;
+    zkutil::ShuffleHost h;
+    h.host = "127.0.0.1:" + std::to_string(server.getPort());
+    h.original_index = 0;
+    hosts.push_back(h);
+
+    /// Session creation times out, unwinds bootstrapSessionAndWatches(), and constructor catch
+    /// calls finalize() -> failAllPendingAndWatches() which invokes the pending callback on
+    /// callback_thread. With shared_ptr wait state this must throw cleanly without stack UAF.
+    bool caught_timeout = false;
+    try
+    {
+        QuasarClient client(hosts, args);
+    }
+    catch (const zkutil::KeeperException & e)
+    {
+        caught_timeout = (e.code == Error::ZOPERATIONTIMEOUT);
+    }
+    EXPECT_TRUE(caught_timeout);
 }
 
 #endif
