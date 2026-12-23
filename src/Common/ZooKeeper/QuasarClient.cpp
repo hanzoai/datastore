@@ -388,6 +388,25 @@ ResponsePtr makeTypedSubResponse(const QuasarKeeperResp & sr, const String & chr
     }
 }
 
+void padMultiErrorResponses(MultiResponse & resp, size_t expected_size, Error err, int64_t zxid = 0)
+{
+    if (resp.responses.size() >= expected_size)
+        return;
+
+    const Error pad_err = (err == Error::ZOK) ? Error::ZMARSHALLINGERROR : err;
+    if (resp.error == Error::ZOK)
+        resp.error = pad_err;
+
+    resp.responses.reserve(expected_size);
+    while (resp.responses.size() < expected_size)
+    {
+        auto sub = std::make_shared<ErrorResponse>();
+        sub->error = pad_err;
+        sub->zxid = zxid;
+        resp.responses.push_back(std::move(sub));
+    }
+}
+
 } /// namespace
 
 QuasarClient::QuasarClient(
@@ -417,6 +436,10 @@ QuasarClient::QuasarClient(
             io_thread.join();
         if (callback_thread.joinable())
             callback_thread.join();
+        {
+            std::lock_guard lock(state_mu);
+            closeTransportLocked();
+        }
         if (wakeup_pipe[0] >= 0) { ::close(wakeup_pipe[0]); wakeup_pipe[0] = -1; }
         if (wakeup_pipe[1] >= 0) { ::close(wakeup_pipe[1]); wakeup_pipe[1] = -1; }
         throw;
@@ -681,49 +704,66 @@ void QuasarClient::bootstrapSessionAndWatches()
 
     auto sess_mut = encodeQuasarSessionCreateMutation(sid, args.session_timeout_ms, pass);
 
-    std::mutex m;
-    std::condition_variable cv;
-    bool done = false;
-    QuasarApplyResponse sess_resp;
+    struct SessionWaitState
+    {
+        std::mutex mu;
+        std::condition_variable cv;
+        bool done = false;
+        QuasarApplyResponse resp;
+    };
+    auto sess_state = std::make_shared<SessionWaitState>();
 
     submitRawBatch(
         {std::move(sess_mut)},
-        [&](const QuasarApplyResponse & resp)
+        [sess_state](const QuasarApplyResponse & resp)
         {
-            std::lock_guard lk(m);
-            sess_resp = resp;
-            done = true;
-            cv.notify_one();
+            {
+                std::lock_guard lk(sess_state->mu);
+                sess_state->resp = resp;
+                sess_state->done = true;
+            }
+            sess_state->cv.notify_one();
         });
 
     {
-        std::unique_lock lk(m);
-        if (!cv.wait_for(lk, std::chrono::milliseconds(std::max(100, args.connection_timeout_ms)), [&] { return done; }))
+        std::unique_lock lk(sess_state->mu);
+        if (!sess_state->cv.wait_for(
+                lk,
+                std::chrono::milliseconds(std::max(100, args.connection_timeout_ms)),
+                [&sess_state] { return sess_state->done; }))
             throw KeeperException::fromMessage(Error::ZOPERATIONTIMEOUT, "QuasarClient: session creation timed out");
+        if (!sess_state->resp.ok)
+            throw KeeperException(Error::ZCONNECTIONLOSS, "QuasarClient: session creation rejected by Quasar: {}", sess_state->resp.err);
     }
-    if (!sess_resp.ok)
-        throw KeeperException(Error::ZCONNECTIONLOSS, "QuasarClient: session creation rejected by Quasar: {}", sess_resp.err);
 
     session_id.store(sid, std::memory_order_release);
 
     if (args.quasar_zap.subscribe_watches)
     {
-        std::mutex wm;
-        std::condition_variable wcv;
-        bool wdone = false;
-        QuasarFinalizedAck wack;
+        struct WatchSubscribeWaitState
+        {
+            std::mutex mu;
+            std::condition_variable cv;
+            bool done = false;
+            QuasarFinalizedAck ack;
+        };
+        auto watch_state = std::make_shared<WatchSubscribeWaitState>();
 
         const uint32_t corr_id = next_corr_id.fetch_add(1, std::memory_order_relaxed);
         {
             std::lock_guard lk(pending_mu);
+            if (isExpired())
+                throw KeeperException::fromMessage(Error::ZCONNECTIONLOSS, "QuasarClient: connection closed before watch subscribe");
             pending_calls[corr_id] = PendingCall{
                 .op = ZAP_OP_CLIENT_WATCH_SUBSCRIBE,
-                .on_ack = [&](const QuasarFinalizedAck & ack)
+                .on_ack = [watch_state](const QuasarFinalizedAck & ack)
                 {
-                    std::lock_guard wl(wm);
-                    wack = ack;
-                    wdone = true;
-                    wcv.notify_one();
+                    {
+                        std::lock_guard wl(watch_state->mu);
+                        watch_state->ack = ack;
+                        watch_state->done = true;
+                    }
+                    watch_state->cv.notify_one();
                 },
             };
         }
@@ -733,11 +773,14 @@ void QuasarClient::bootstrapSessionAndWatches()
         auto corr = wrapZAPCorrelated(corr_id, ZAP_REQ_FLAG_REQ, zap_msg);
         enqueueOutgoingFrame(std::move(corr));
 
-        std::unique_lock wl(wm);
-        if (!wcv.wait_for(wl, std::chrono::milliseconds(std::max(100, args.connection_timeout_ms)), [&] { return wdone; }))
+        std::unique_lock wl(watch_state->mu);
+        if (!watch_state->cv.wait_for(
+                wl,
+                std::chrono::milliseconds(std::max(100, args.connection_timeout_ms)),
+                [&watch_state] { return watch_state->done; }))
             throw KeeperException::fromMessage(Error::ZOPERATIONTIMEOUT, "QuasarClient: watch subscribe timed out");
-        if (!wack.ok)
-            throw KeeperException(Error::ZCONNECTIONLOSS, "QuasarClient: watch subscribe rejected: {}", wack.err);
+        if (!watch_state->ack.ok)
+            throw KeeperException(Error::ZCONNECTIONLOSS, "QuasarClient: watch subscribe rejected: {}", watch_state->ack.err);
     }
 }
 
@@ -1329,13 +1372,30 @@ void QuasarClient::submitRawBatch(
     const uint64_t req_id = next_apply_req_id.fetch_add(1, std::memory_order_relaxed);
     const uint32_t corr_id = next_corr_id.fetch_add(1, std::memory_order_relaxed);
 
+    bool already_expired = false;
     {
         std::lock_guard lock(pending_mu);
-        pending_applies[req_id] = PendingApply{.on_reply = std::move(callback)};
-        pending_calls[corr_id] = PendingCall{
-            .op = ZAP_OP_CLIENT_APPLY_BATCH,
-            .apply_req_id = req_id,
-        };
+        if (isExpired())
+        {
+            already_expired = true;
+        }
+        else
+        {
+            pending_applies[req_id] = PendingApply{.on_reply = std::move(callback)};
+            pending_calls[corr_id] = PendingCall{
+                .op = ZAP_OP_CLIENT_APPLY_BATCH,
+                .apply_req_id = req_id,
+            };
+        }
+    }
+    if (already_expired)
+    {
+        QuasarApplyResponse r;
+        r.ok = false;
+        r.err = "session expired";
+        if (callback)
+            callback(r);
+        return;
     }
 
     auto req_bytes = encodeQuasarApplyReq(req_id, args.quasar_zap.include_cert, payloads);
@@ -1415,38 +1475,52 @@ void QuasarClient::sendReadRequest(
     auto query_bytes = encodeQuasarReadQuery(req);
     const uint32_t corr_id = next_corr_id.fetch_add(1, std::memory_order_relaxed);
 
+    bool already_expired = false;
     {
         std::lock_guard lock(pending_mu);
-        pending_calls[corr_id] = PendingCall{
-            .op = ZAP_OP_CLIENT_READ_LINEARIZABLE,
-            .on_read_done = [this, cb = std::move(cb), watch = std::move(watch), watch_path, is_list_watch, op = req.op](
-                                Error transport_err,
-                                std::vector<uint8_t> data) mutable
-            {
-                if (transport_err != Error::ZOK)
+        if (isExpired())
+        {
+            already_expired = true;
+        }
+        else
+        {
+            pending_calls[corr_id] = PendingCall{
+                .op = ZAP_OP_CLIENT_READ_LINEARIZABLE,
+                .on_read_done = [this, cb = std::move(cb), watch = std::move(watch), watch_path, is_list_watch, op = req.op](
+                                    Error transport_err,
+                                    std::vector<uint8_t> data) mutable
                 {
-                    if (cb)
-                        cb(transport_err, {});
-                    return;
-                }
-                auto decoded = decodeQuasarKeeperResponse(data);
-                if (!decoded)
-                {
-                    if (cb)
-                        cb(Error::ZMARSHALLINGERROR, {});
-                    return;
-                }
-                if (decoded->zxid > 0)
-                    last_zxid_seen.store(decoded->zxid, std::memory_order_release);
+                    if (transport_err != Error::ZOK)
+                    {
+                        if (cb)
+                            cb(transport_err, {});
+                        return;
+                    }
+                    auto decoded = decodeQuasarKeeperResponse(data);
+                    if (!decoded)
+                    {
+                        if (cb)
+                            cb(Error::ZMARSHALLINGERROR, {});
+                        return;
+                    }
+                    if (decoded->zxid > 0)
+                        last_zxid_seen.store(decoded->zxid, std::memory_order_release);
 
-                /// Register watch per ZooKeeper semantics (exists registers even on ZNONODE; get/list register on ZOK).
-                if (watch && (decoded->err == Error::ZOK || (op == OpNum::Exists && decoded->err == Error::ZNONODE)))
-                    registerWatch(watch_path, std::move(watch), is_list_watch);
+                    /// Register watch per ZooKeeper semantics (exists registers even on ZNONODE; get/list register on ZOK).
+                    if (watch && (decoded->err == Error::ZOK || (op == OpNum::Exists && decoded->err == Error::ZNONODE)))
+                        registerWatch(watch_path, std::move(watch), is_list_watch);
 
-                if (cb)
-                    cb(decoded->err, *decoded);
-            },
-        };
+                    if (cb)
+                        cb(decoded->err, *decoded);
+                },
+            };
+        }
+    }
+    if (already_expired)
+    {
+        if (cb)
+            cb(Error::ZSESSIONEXPIRED, {});
+        return;
     }
 
     auto zap_msg = encodeZAPRaw(ZAP_OP_CLIENT_READ_LINEARIZABLE, query_bytes);
@@ -1834,8 +1908,10 @@ void QuasarClient::multi(std::span<const RequestPtr> requests, MultiCallback cal
         return;
     }
 
+    const size_t expected_size = requests.size();
+
     QuasarKeeperReq multi_req;
-    multi_req.sub_requests.reserve(requests.size());
+    multi_req.sub_requests.reserve(expected_size);
     bool all_reads = true;
 
     for (const auto & rptr : requests)
@@ -1846,7 +1922,8 @@ void QuasarClient::multi(std::span<const RequestPtr> requests, MultiCallback cal
             {
                 MultiResponse bad;
                 bad.error = Error::ZBADARGUMENTS;
-                enqueueCallback([cb = std::move(callback), bad]() { cb(bad); });
+                padMultiErrorResponses(bad, expected_size, Error::ZBADARGUMENTS);
+                enqueueCallback([cb = std::move(callback), resp = std::move(bad)]() { cb(resp); });
             }
             return;
         }
@@ -1933,7 +2010,8 @@ void QuasarClient::multi(std::span<const RequestPtr> requests, MultiCallback cal
             {
                 MultiResponse bad;
                 bad.error = Error::ZUNIMPLEMENTED;
-                enqueueCallback([cb = std::move(callback), bad]() { cb(bad); });
+                padMultiErrorResponses(bad, expected_size, Error::ZUNIMPLEMENTED);
+                enqueueCallback([cb = std::move(callback), resp = std::move(bad)]() { cb(resp); });
             }
             return;
         }
@@ -1945,16 +2023,17 @@ void QuasarClient::multi(std::span<const RequestPtr> requests, MultiCallback cal
 
     multi_req.op = all_reads ? OpNum::MultiRead : OpNum::Multi;
 
-    auto finish_cb = [this, cb = std::move(callback)](Error err, const QuasarKeeperResp & kr)
+    auto finish_cb = [this, cb = std::move(callback), expected_size](Error err, const QuasarKeeperResp & kr)
     {
         if (!cb)
             return;
         MultiResponse resp;
         resp.error = err;
         resp.zxid = kr.zxid;
-        resp.responses.reserve(kr.sub_resps.size());
+        resp.responses.reserve(std::max(kr.sub_resps.size(), expected_size));
         for (const auto & sr : kr.sub_resps)
             resp.responses.push_back(makeTypedSubResponse(sr, args.chroot));
+        padMultiErrorResponses(resp, expected_size, resp.error, kr.zxid);
         cb(resp);
     };
 

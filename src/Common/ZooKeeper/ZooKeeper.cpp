@@ -1008,17 +1008,20 @@ ZooKeeper::multiImpl(const Coordination::Requests & requests, Coordination::Resp
     if (check_session_valid)
     {
         if (code != Coordination::Error::ZOK && !Coordination::isHardwareError(code)
+            && !responses.empty()
             && getFailedOpIndex(code, responses) == requests.size())
         {
             reason = fmt::format("Session was killed: {}", requests_with_check_session.back()->getPath());
             impl->finalize(reason);
             code = Coordination::Error::ZSESSIONMOVED;
         }
-        responses.pop_back();
+        if (!responses.empty())
+            responses.pop_back();
         /// For some reason, for hardware errors we set ZOK codes for all responses.
         /// In other cases, if the multi-request status is not ZOK, then the last response status must indicate an error too
         chassert(
-            code == Coordination::Error::ZOK || Coordination::isHardwareError(code) || responses.back()->error != Coordination::Error::ZOK);
+            code == Coordination::Error::ZOK || Coordination::isHardwareError(code) || responses.empty()
+            || responses.back()->error != Coordination::Error::ZOK);
     }
 
     maybeSetSpanStatus(maybe_span, code);
